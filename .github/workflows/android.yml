@@ -28,14 +28,21 @@ jobs:
       - name: Rust tests
         run: cargo test --workspace --tests
 
-      - uses: android-actions/setup-android@v3
-
       - name: Android SDK packages
-        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "platform-tools"
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "platform-tools"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Gradle wrapper
         working-directory: android
-        run: gradle wrapper --gradle-version 8.7 || ./gradlew --version
+        run: |
+          if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.7; fi
+          chmod +x gradlew
 
       - name: Build APK
         working-directory: android
