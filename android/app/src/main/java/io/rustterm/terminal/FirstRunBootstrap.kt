@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import io.rustterm.distro.DistroDef
 import io.rustterm.distro.LaunchSpec
-import io.rustterm.distro.ReToolsGuest
 import io.rustterm.distro.Progress
 import io.rustterm.distro.Stage
 import io.rustterm.distro.Ubuntu
@@ -185,7 +184,6 @@ done
         try {
             require(isPendingFreshInstall(ctx)) { "Existing ${def.title} is not managed by first-run installation" }
             val root = Distro.rootfs(ctx, def)
-            ReToolsGuest.ensure(ctx, root)
             // This marker identifies *new managed installs*; existing guests
             // are deliberately not migrated just because an APK changed.
             val managed = File(root, "var/lib/rustterm/rustterm-first-run")

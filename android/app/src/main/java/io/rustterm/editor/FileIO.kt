@@ -38,7 +38,7 @@ object TextFile {
         val data = body.toByteArray(Charsets.UTF_8)
         val parent = file.absoluteFile.parentFile
         if (parent != null && !parent.exists()) parent.mkdirs()
-        val tmp = File(parent, file.name + ".kaldex-tmp")
+        val tmp = File(parent, file.name + ".rustterm-tmp")
         tmp.outputStream().use { out ->
             if (bom) out.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
             out.write(data)

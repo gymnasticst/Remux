@@ -52,12 +52,42 @@ if [ -f "${D}MARKER" ]; then
   exit 0
 fi
 export DEBIAN_FRONTEND=noninteractive
-log "Updating package lists for ${def.title}"
-# shellcheck disable=SC2086
-apt-get update -y ${D}APT_FLAGS >>"${D}LOG" 2>&1 || { log "ERROR: apt-get update failed; see ${D}LOG"; exit 1; }
+export NEEDRESTART_MODE=a
+APT_OPTS="-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+update_lists() {
+  log "Updating package lists for ${def.title}"
+  # shellcheck disable=SC2086
+  apt-get update -y ${D}APT_FLAGS >>"${D}LOG" 2>&1 || { log "ERROR: apt-get update failed; see ${D}LOG"; exit 1; }
+}
+install_packages() {
+  # shellcheck disable=SC2086
+  apt-get install -y --no-install-recommends ${D}APT_OPTS ${D}PACKAGES 2>&1 | tee -a "${D}LOG"
+  return ${D}{PIPESTATUS[0]}
+}
+os_name=${D}(grep -s '^PRETTY_NAME=' /etc/os-release | cut -d= -f2- | tr -d '"')
+free_mb=${D}(df -Pk / | awk 'NR==2 {print int(${D}4/1024)}')
+log "Guest: ${D}{os_name:-unknown}; free space: ${D}{free_mb} MB"
+if [ -n "${D}{free_mb}" ] && [ "${D}free_mb" -lt 1500 ] 2>/dev/null; then
+  log "ERROR: not enough free space on / (need about 1.5 GB, have ${D}free_mb MB)"
+  exit 1
+fi
+update_lists
 log "Installing base packages: ${D}PACKAGES"
-# shellcheck disable=SC2086
-apt-get install -y --no-install-recommends ${D}PACKAGES >>"${D}LOG" 2>&1 || { log "ERROR: package installation failed; see ${D}LOG"; exit 1; }
+log "apt output is shown below and saved to ${D}LOG"
+attempts=0
+while :; do
+  attempts=${D}((attempts + 1))
+  install_packages
+  code=${D}?
+  [ "${D}code" -eq 0 ] && break
+  if [ "${D}attempts" -ge 2 ]; then
+    log "ERROR: package installation failed; see ${D}LOG"
+    exit 1
+  fi
+  log "Installation failed; refreshing package lists and retrying once"
+  update_lists
+done
+log "Base packages installed."
 node_major() {
   command -v node >/dev/null 2>&1 || return 1
   v=${D}(node -v 2>/dev/null) || return 1
@@ -68,7 +98,7 @@ major=${D}(node_major || true)
 if [ -n "${D}{major:-}" ] && [ "${D}major" -ge 24 ] 2>/dev/null; then
   log "Node.js ${D}(node -v) is already installed."
 else
-  log "Installing Node.js 24 (official linux-arm64 build)"
+  log "Installing Node.js 24 (~30 MB, official linux-arm64 build)"
   tmp=${D}(mktemp -d)
   trap 'rm -rf "${D}tmp"' EXIT
   base=https://nodejs.org/dist/latest-v24.x

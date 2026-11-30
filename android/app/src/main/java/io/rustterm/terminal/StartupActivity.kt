@@ -43,7 +43,7 @@ class StartupActivity : Activity() {
             .putBoolean(STORAGE_DECIDED, true).apply()
     }
 
-    private fun distroPrefs() = getSharedPreferences("kaldex-distros", MODE_PRIVATE)
+    private fun distroPrefs() = Distro.prefs(this)
 
     private fun firstRunDistroNeeded(): Boolean =
         Distro.installed(this).isEmpty() && !Prefs.setupDismissed(this) &&
@@ -212,9 +212,9 @@ class StartupActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storageRequestPending = savedInstanceState?.getBoolean(STORAGE_REQUEST_PENDING) ?: false
-        val earlierCrash = KaldexApp.takeLastCrash(this)
-        val androidExit = KaldexApp.takePreviousProcessExit(this)
-        val unfinished = KaldexApp.previousIncompleteStartup(this)
+        val earlierCrash = RustTermApp.takeLastCrash(this)
+        val androidExit = RustTermApp.takePreviousProcessExit(this)
+        val unfinished = RustTermApp.previousIncompleteStartup(this)
         val report = listOfNotNull(earlierCrash, androidExit, unfinished)
             .filter { it.isNotBlank() }
             .distinct()

@@ -47,6 +47,16 @@ class ProvisioningTest {
     }
 
     @Test
+    fun aptStageStreamsOutputAndRetriesOnEmptyLists() {
+        val script = Provisioning.script(ubuntu)
+        assertTrue(script.contains("NEEDRESTART_MODE=a"))
+        assertTrue(script.contains("--force-confdef"))
+        assertTrue(script.contains("| tee -a"))
+        assertTrue(script.contains("retrying once"))
+        assertTrue(script.contains("free space"))
+    }
+
+    @Test
     fun generatedScriptParsesAsBash() {
         val file = File.createTempFile("rustterm-provision", ".sh")
         try {

@@ -89,11 +89,6 @@ class MainActivity : Activity() {
     private var startupFailed = false
     private var serviceBound = false
     private var pendingSpec: LaunchSpec? = null
-    // When the session service is not yet bound, open the normal guest shell first.
-    // Other tabs remain available while the first bootstrap session installs tools.
-    private var pendingReToolsInstall: io.rustterm.distro.DistroDef? = null
-    /** One update session per Activity launch; never hijack the chosen shell. */
-    private var automaticUpdatesRequested = false
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -119,7 +114,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        KaldexApp.markStartupPhase(this, "MainActivity.onCreate")
+        RustTermApp.markStartupPhase(this, "MainActivity.onCreate")
         try {
             initializeUi(savedInstanceState)
         } catch (error: Exception) {
@@ -130,7 +125,6 @@ class MainActivity : Activity() {
     }
 
     private fun initializeUi(savedInstanceState: Bundle?) {
-        automaticUpdatesRequested = savedInstanceState?.getBoolean(updatesRequestedKey) ?: false
         pendingBackupExportName = savedInstanceState?.getString(backupExportKey)
         Ui.apply(this)
         Ui.styleWindow(this)
@@ -250,13 +244,13 @@ class MainActivity : Activity() {
 
     private fun scheduleStartupReady() {
         handler.postDelayed({
-            if (!startupFailed && !isFinishing && !isDestroyed) KaldexApp.markStartupReady(this)
+            if (!startupFailed && !isFinishing && !isDestroyed) RustTermApp.markStartupReady(this)
         }, 2000)
     }
 
     private fun ensureServiceBound() {
         if (serviceBound) return
-        KaldexApp.markStartupPhase(this, "Binding SessionService")
+        RustTermApp.markStartupPhase(this, "Binding SessionService")
         if (!bindService(Intent(this, SessionService::class.java), conn, Context.BIND_AUTO_CREATE)) {
             throw IllegalStateException("Android could not bind SessionService")
         }
@@ -267,8 +261,8 @@ class MainActivity : Activity() {
     private fun showStartupError(error: Throwable) {
         startupFailed = true
         handler.removeCallbacksAndMessages(null)
-        android.util.Log.e("KaldexStartup", "Startup initialization failed", error)
-        KaldexApp.storeStartupError(this, error)
+        android.util.Log.e("RustTermStartup", "Startup initialization failed", error)
+        RustTermApp.storeStartupError(this, error)
         val report = error.stackTraceToString().take(12_000)
         val message = TextView(this).apply {
             text = tr("RustTerm could not initialize\n\n") +
@@ -282,7 +276,7 @@ class MainActivity : Activity() {
             text = tr("Copy diagnostic log")
             setOnClickListener {
                 getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                    ClipData.newPlainText("Kaldex startup error", report)
+                    ClipData.newPlainText("RustTerm startup error", report)
                 )
                 Toast.makeText(this@MainActivity, tr("Diagnostic copied"), Toast.LENGTH_SHORT).show()
             }
@@ -320,7 +314,6 @@ class MainActivity : Activity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(updatesRequestedKey, automaticUpdatesRequested)
         outState.putString(backupExportKey, pendingBackupExportName)
         if (::term.isInitialized) {
             outState.putBoolean(stickyCtrlKey, term.stickyCtrl)
@@ -479,71 +472,6 @@ class MainActivity : Activity() {
                         removeLinux { Toast.makeText(this, "$name removed", Toast.LENGTH_SHORT).show() }
                     }
                     "storage" -> startStorageSetup()
-                    "rustterm_system_update" -> {
-                        val def = Distro.selected(this)
-                        val rootfs = Distro.rootfs(this, def)
-                        when {
-                            !Distro.isInstalled(this, def) ||
-                                !File(rootfs, "var/lib/rustterm/rustterm-first-run").isFile ->
-                                Toast.makeText(this, "Only a managed Ubuntu may be updated", Toast.LENGTH_LONG).show()
-                            service?.sessions?.isNotEmpty() != false ->
-                                AlertDialog.Builder(this).setTitle("Ubuntu system maintenance")
-                                    .setMessage("Close all Ubuntu/terminal tabs before starting system package upgrades. Active sessions will not be stopped automatically.")
-                                    .setPositiveButton(android.R.string.ok, null).show()
-                            else -> {
-                                runCatching {
-                                    io.rustterm.distro.ReToolsGuest.ensure(this, rootfs)
-                                    val normal = Distro.linuxSpec(this, def)
-                                    val shell = def.shell.first()
-                                    val script = "rustterm system-update; code=\$?; printf '\\nUbuntu system maintenance finished (exit %s).\\n' \"\$code\"; exit \$code"
-                                    val spec = io.rustterm.distro.LaunchSpec(
-                                        normal.command,
-                                        normal.args.dropLast(def.shell.size) + listOf(shell, "-lc", script),
-                                        normal.env + "RUSTTERM_MAINTENANCE_BOOT=1", normal.cwd,
-                                        "SystemMaintenance",
-                                    )
-                                    openTab(spec)
-                                }.onFailure { error ->
-                                    Toast.makeText(this, "Cannot start maintenance: ${error.message}", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
-                    }
-                    "rustterm_menu", "rustterm_retry", "rustterm_update", "rustterm_status", "rustterm_doctor",
-                    "rustterm_logs", "rustterm_backup", "rustterm_migrate", "rustterm_opencode" -> {
-                        val action = data.getStringExtra("action") ?: return
-                        val def = Distro.selected(this)
-                        if (!Distro.isInstalled(this, def)) {
-                            Toast.makeText(this, "Install Ubuntu before RustTerm", Toast.LENGTH_LONG).show()
-                        } else {
-                            runCatching {
-                                io.rustterm.distro.ReToolsGuest.ensure(this, Distro.rootfs(this, def))
-                                val mode = when (action) {
-                                    "rustterm_menu" -> "menu"
-                                    "rustterm_retry" -> "retry"
-                                    "rustterm_update" -> "update"
-                                    "rustterm_doctor" -> "doctor"
-                                    "rustterm_logs" -> "logs"
-                                    "rustterm_migrate" -> "migrate"
-                                    "rustterm_backup" -> "backup"
-                                    "rustterm_opencode" -> "open-opencode"
-                                    else -> "status"
-                                }
-                                val command = io.rustterm.distro.ReToolsGuest.command(null, mode)
-                                val spec = io.rustterm.distro.ReToolsGuest.asTask(
-                                    Distro.linuxSpec(this, def), def, command,
-                                    label = if (mode == "update") "Updates" else "RustTerm",
-                                )
-                                openTab(spec)
-                            }.onFailure { err ->
-                                AlertDialog.Builder(this)
-                                    .setTitle("RustTerm")
-                                    .setMessage(err.message ?: err.toString())
-                                    .setPositiveButton(android.R.string.ok, null)
-                                    .show()
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -598,98 +526,9 @@ class MainActivity : Activity() {
                 setupCard.hide()
                 Toast.makeText(this, "${def.title} installed", Toast.LENGTH_SHORT).show()
                 openTab(spec)
-                // A large Ghidra download must never block the normal Linux tab.
-                if (def.id == "ubuntu") {
-                    if (service != null) startAutomaticReTools(def)
-                    else pendingReToolsInstall = def // run after the first shell starts
-                }
             }
             err.message == "cancelled" -> showSetup()
             else -> setupCard.showError(err.message ?: err.toString()) { startInstall() }
-        }
-    }
-
-    /** Manual retry from settings; first-run auto-install stays in its first tab. */
-    private fun startAutomaticReTools(def: io.rustterm.distro.DistroDef) {
-        runCatching {
-            io.rustterm.distro.ReToolsGuest.ensure(this, Distro.rootfs(this, def))
-            val baseSpec = Distro.linuxSpec(this, def)
-            // asTask only accepts validated `rustterm ...` scripts. Pass the
-            // offline policy through the guest environment, not a shell prefix.
-            val offlineSpec = if (BuildConfig.RUSTTERM_FULL_BUNDLE) {
-                io.rustterm.distro.LaunchSpec(
-                    baseSpec.command, baseSpec.args, baseSpec.env + "RUSTTERM_OFFLINE_BOOT=1",
-                    baseSpec.cwd, baseSpec.title,
-                )
-            } else baseSpec
-            val spec = io.rustterm.distro.ReToolsGuest.asTask(
-                offlineSpec, def,
-                if (BuildConfig.RUSTTERM_FULL_BUNDLE) "rustterm doctor"
-                else io.rustterm.distro.ReToolsGuest.command("all", "install"),
-            )
-            openTab(spec)
-        }.onFailure { failure ->
-            Toast.makeText(this,
-                "RE Tools setup was not started: ${failure.message}",
-                Toast.LENGTH_LONG).show()
-        }
-    }
-
-    /** Resume only failed or missing components; preserve the user's live shell. */
-    private fun startManagedRetry(def: io.rustterm.distro.DistroDef) {
-        if (!UpdatesDecision.shouldOpen(
-                managed = File(Distro.rootfs(this, def), "var/lib/rustterm/rustterm-first-run").isFile,
-                bootstrapPending = needsFreshBootstrap() || FirstRunBootstrap.isActive() ||
-                    (service?.sessions?.any { it.defaultTitle == "SystemMaintenance" } == true),
-                hasUpdatesTab = service?.sessions?.any { it.defaultTitle == "Updates" } == true,
-                alreadyRequested = automaticUpdatesRequested,
-            )) return
-        runCatching {
-            val root = Distro.rootfs(this, def)
-            io.rustterm.distro.ReToolsGuest.ensure(this, root)
-            val guest = Distro.linuxSpec(this, def)
-            val shell = def.shell.first()
-            // After Android reboot, a prior package operation may have left dpkg
-            // incomplete. Never blindly resume apt until non-mutating checks pass.
-            val command = "printf '\n=== RustTerm LITE safe recovery ===\n'; " +
-                "if rustterm dpkg doctor; then rustterm retry; code=\$?; " +
-                "else code=1; printf '%s\n' '[PAUSED] APT was not restarted: dpkg requires inspection.' " +
-                "'Run: rustterm dpkg doctor' 'After reviewing the diagnosis: rustterm dpkg repair' " +
-                "'Then restart the missing tools manually with: rustterm retry'; fi; " +
-                "if [ \"\$code\" -eq 0 ]; then rm -f /var/lib/rustterm/first-run-pending-retry; fi; " +
-                "printf '\nRustTerm recovery finished (exit %s).\n' \"\$code\"; exec $shell -l"
-            val spec = io.rustterm.distro.LaunchSpec(
-                guest.command,
-                guest.args.dropLast(def.shell.size) + listOf(shell, "-lc", command),
-                guest.env, guest.cwd, "Updates",
-            )
-            if (openTabInternal(spec, firstTab = false, selectTab = false)) {
-                automaticUpdatesRequested = true
-            }
-        }.onFailure { error -> android.util.Log.e("RustTermRetry", "Could not resume missing tools", error) }
-    }
-
-    /** Managed Ubuntu installations only; older guests require explicit migration. */
-    private fun startAutomaticUpdates(def: io.rustterm.distro.DistroDef) {
-        val rootfs = Distro.rootfs(this, def)
-        if (!UpdatesDecision.shouldOpen(
-                managed = File(rootfs, "var/lib/rustterm/rustterm-first-run").isFile,
-                bootstrapPending = needsFreshBootstrap() || FirstRunBootstrap.isActive() ||
-                    (service?.sessions?.any { it.defaultTitle == "SystemMaintenance" } == true),
-                hasUpdatesTab = service?.sessions?.any { it.defaultTitle == "Updates" } == true,
-                alreadyRequested = automaticUpdatesRequested,
-            )) return
-        runCatching {
-            io.rustterm.distro.ReToolsGuest.ensure(this, rootfs)
-            val spec = io.rustterm.distro.ReToolsGuest.asTask(
-                Distro.linuxSpec(this, def), def, "rustterm watch-updates",
-                label = "Updates",
-            )
-            if (openTabInternal(spec, firstTab = false, selectTab = false)) {
-                automaticUpdatesRequested = true
-            }
-        }.onFailure { failure ->
-            android.util.Log.w("RustTermUpdates", "Cannot launch updates", failure)
         }
     }
 
@@ -714,25 +553,12 @@ class MainActivity : Activity() {
     private fun onServiceReady() {
         if (startupFailed || intent.getBooleanExtra(EXTRA_SAFE_START, false)) return
         val svc = service ?: return
-        // Saved Android UI state may survive process death; a new service has
-        // no live update job and must be allowed to start its own fresh check.
-        if (svc.sessions.isEmpty()) automaticUpdatesRequested = false
         svc.onForegroundFailure = foregroundFailureListener
         svc.sessions.forEach { wireSession(it) }
         val requested = pendingSpec
         pendingSpec = null
         if (requested != null) {
             openTab(requested)
-            pendingReToolsInstall?.let { def ->
-                pendingReToolsInstall = null
-                startAutomaticReTools(def)
-            }
-            if (Distro.isInstalled(this) && !needsFreshBootstrap()) {
-                val def = Distro.selected(this)
-                val pending = File(Distro.rootfs(this, def),
-                    "var/lib/rustterm/first-run-pending-retry").isFile
-                if (pending) startManagedRetry(def) else startAutomaticUpdates(def)
-            }
             return
         }
         when {
@@ -751,26 +577,9 @@ class MainActivity : Activity() {
                     // without hijacking the currently selected shell.
                     openBootstrapTab(svc, selectTab = false)
                 }
-                // A foreground service may outlive the Activity. Every new
-                // launch checks managed updates without closing/switching tabs.
-                if (Distro.isInstalled(this) && !needsFreshBootstrap()) {
-                    val def = Distro.selected(this)
-                    val pending = File(Distro.rootfs(this, def),
-                        "var/lib/rustterm/first-run-pending-retry").isFile
-                    if (pending) startManagedRetry(def) else startAutomaticUpdates(def)
-                }
             }
             needsFreshBootstrap() -> openBootstrapTab(svc, selectTab = true)
-            Distro.isInstalled(this) -> {
-                openTab(Distro.linuxSpec(this))
-                if (File(Distro.rootfs(this), "var/lib/rustterm/rustterm-first-run").exists()) {
-                    if (File(Distro.rootfs(this), "var/lib/rustterm/first-run-pending-retry").isFile) {
-                        startManagedRetry(Distro.selected(this))
-                    } else {
-                        startAutomaticUpdates(Distro.selected(this))
-                    }
-                }
-            }
+            Distro.isInstalled(this) -> openTab(Distro.linuxSpec(this))
             else -> openTab(Distro.androidSpec(this))
         }
     }

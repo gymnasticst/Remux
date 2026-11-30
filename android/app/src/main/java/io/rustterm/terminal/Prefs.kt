@@ -8,7 +8,7 @@ import io.rustterm.config.Themes
 
 /** All user settings. Every setter bumps [version] so open screens know to re-read them. */
 object Prefs {
-    private fun sp(ctx: Context) = ctx.getSharedPreferences("kaldex", Context.MODE_PRIVATE)
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("rustterm", Context.MODE_PRIVATE)
 
     private fun edit(ctx: Context, block: android.content.SharedPreferences.Editor.() -> Unit) {
         val s = sp(ctx)

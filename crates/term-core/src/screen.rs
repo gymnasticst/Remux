@@ -1423,7 +1423,7 @@ impl Perform for Screen {
             (0, [b'!'], b'p') => self.soft_reset(),
             (0, [], b'c') => self.respond(b"\x1b[?62;22c"),
             (b'>', [], b'c') => self.respond(b"\x1b[>1;10;0c"),
-            (b'>', [], b'q') => self.respond(b"\x1bP>|kaldex(0.1)\x1b\\"),
+            (b'>', [], b'q') => self.respond(b"\x1bP>|rustterm(0.1)\x1b\\"),
             (0, [], b'n') => match p.nth_raw(0).unwrap_or(0) {
                 5 => self.respond(b"\x1b[0n"),
                 6 => {

@@ -11,9 +11,10 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /** Preserves the last fatal JVM exception locally, for diagnosis after an unexpected exit. */
-class KaldexApp : Application() {
+class RustTermApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        migrateLegacyPreferences(this)
         // Record the start before any terminal work. A SIGKILL/SIGSEGV won't run
         // onDestroy or the JVM exception handler; Android 11+ can still tell us
         // why the *previous* app process disappeared on the next launch.
@@ -25,7 +26,7 @@ class KaldexApp : Application() {
         } catch (e: RuntimeException) {
             // A damaged preferences file must never crash the Application before
             // the recovery launcher has had a chance to open.
-            Log.e("KaldexCrash", "Could not record application start", e)
+            Log.e("RustTermCrash", "Could not record application start", e)
         }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -41,7 +42,7 @@ class KaldexApp : Application() {
             if (previous != null) {
                 previous.uncaughtException(thread, error)
             } else {
-                Log.e("KaldexCrash", "Uncaught exception", error)
+                Log.e("RustTermCrash", "Uncaught exception", error)
                 Process.killProcess(Process.myPid())
                 exitProcess(10)
             }
@@ -49,6 +50,27 @@ class KaldexApp : Application() {
     }
 
     companion object {
+        /** Old builds stored every setting under the "kaldex" name. */
+        private fun migrateLegacyPreferences(context: Context) {
+            try {
+                val legacy = context.getSharedPreferences("kaldex", Context.MODE_PRIVATE)
+                val current = context.getSharedPreferences("rustterm", Context.MODE_PRIVATE)
+                if (current.all.isNotEmpty() || legacy.all.isEmpty()) return
+                val editor = current.edit()
+                for ((key, value) in legacy.all) when (value) {
+                    is String -> editor.putString(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                }
+                editor.commit()
+                legacy.edit().clear().apply()
+            } catch (_: RuntimeException) {
+                // Losing old preferences is better than refusing to start.
+            }
+        }
+
         private const val CRASH_FILE = "last-crash.log"
         private const val DIAGNOSTICS = "process-diagnostics"
         private const val LAST_START = "last-start"
@@ -65,7 +87,7 @@ class KaldexApp : Application() {
                     .putLong(STARTUP_PHASE_AT, System.currentTimeMillis())
                     .commit()
             } catch (e: RuntimeException) {
-                Log.e("KaldexCrash", "Could not record startup phase: $phase", e)
+                Log.e("RustTermCrash", "Could not record startup phase: $phase", e)
             }
         }
 
@@ -82,7 +104,7 @@ class KaldexApp : Application() {
                 "Previous launch stopped before startup completed. Last stage: $phase"
             }
         } catch (e: RuntimeException) {
-            Log.e("KaldexCrash", "Could not inspect startup phase", e)
+            Log.e("RustTermCrash", "Could not inspect startup phase", e)
             null
         }
 
@@ -93,7 +115,7 @@ class KaldexApp : Application() {
                 )
                 markStartupPhase(context, "startup-error")
             } catch (e: Exception) {
-                Log.e("KaldexCrash", "Failed to save startup diagnostic", e)
+                Log.e("RustTermCrash", "Failed to save startup diagnostic", e)
             }
         }
 
@@ -138,7 +160,7 @@ class KaldexApp : Application() {
                     "Details: ${exit.description?.take(450) ?: "not provided"}\n\n" +
                     "This is Android's recorded process-exit reason, not a full native stack trace."
             } catch (e: RuntimeException) {
-                Log.w("KaldexCrash", "Cannot inspect Android process exit history", e)
+                Log.w("RustTermCrash", "Cannot inspect Android process exit history", e)
                 null
             }
         }
@@ -151,7 +173,7 @@ class KaldexApp : Application() {
                 file.delete()
                 report
             } catch (e: Exception) {
-                Log.w("KaldexCrash", "Cannot read last crash", e)
+                Log.w("RustTermCrash", "Cannot read last crash", e)
                 null
             }
         }

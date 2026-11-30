@@ -17,14 +17,31 @@ import io.rustterm.distro.LegacyGuestHooks
 import io.rustterm.distro.GuestMaintenance
 import io.rustterm.distro.Link2SymlinkStore
 import io.rustterm.distro.AptDiagnostics
-import io.rustterm.distro.ReToolsGuest
 import io.rustterm.distro.GuestShellPath
 import android.system.Os
 
 /** Where the Linux root file system lives and how shells are launched in it (or in plain Android). */
 object Distro {
     /** Guests offered on first launch. Installs from older builds keep Ubuntu selected. */
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("kaldex-distros", Context.MODE_PRIVATE)
+    internal fun prefs(ctx: Context): android.content.SharedPreferences {
+        val current = ctx.getSharedPreferences("rustterm-distros", Context.MODE_PRIVATE)
+        if (current.all.isEmpty()) {
+            val legacy = ctx.getSharedPreferences("kaldex-distros", Context.MODE_PRIVATE)
+            if (legacy.all.isNotEmpty()) {
+                val editor = current.edit()
+                for ((key, value) in legacy.all) when (value) {
+                    is String -> editor.putString(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                }
+                editor.commit()
+                legacy.edit().clear().apply()
+            }
+        }
+        return current
+    }
 
     fun selected(ctx: Context): DistroDef = DistroCatalog.byId(prefs(ctx).getString("selected", null))
 

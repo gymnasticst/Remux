@@ -117,7 +117,7 @@ object Ubuntu {
         AptDiagnostics.ensure(root, fs)
         if (!File(root, "etc/apt/sources.list").isFile &&
             !File(root, "etc/apt/sources.list.d/ubuntu.sources").isFile) {
-            w.write("etc/apt/sources.list.d/kaldex-ubuntu.sources", """
+            w.write("etc/apt/sources.list.d/rustterm-ubuntu.sources", """
             Types: deb
             URIs: http://ports.ubuntu.com/ubuntu-ports
             Suites: noble noble-updates noble-backports

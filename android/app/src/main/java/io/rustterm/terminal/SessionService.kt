@@ -198,7 +198,7 @@ class SessionService : Service() {
     }
 
     companion object {
-        private const val TAG = "KaldexService"
+        private const val TAG = "RustTermService"
         private const val CHANNEL_ID = "sessions"
         private const val NOTIF_ID = 1
         const val ACTION_EXIT = "io.rustterm.terminal.EXIT"
