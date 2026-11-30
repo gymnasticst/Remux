@@ -68,4 +68,73 @@ class ProvisioningTest {
             file.delete()
         }
     }
+
+    /** A transient apt failure must be retried: the loop runs under `set -e`, so the call is guarded. */
+    @Test
+    fun aptStageRetriesOnceAfterATransientFailure() {
+        val script = Provisioning.script(ubuntu)
+        val loop = Regex("attempts=0\\nwhile :; do\\n(?:.*\\n)*?done\\n").find(script)?.value
+            ?: throw AssertionError("retry loop missing from the generated script")
+        val harness = """
+            set -eu
+            LOG=/dev/null
+            log() { printf '%s\n' "${'$'}*"; }
+            install_calls=0
+            install_packages() {
+              install_calls=${'$'}((install_calls + 1))
+              [ "${'$'}install_calls" -ge 2 ]
+            }
+            updates=0
+            update_lists() { updates=${'$'}((updates + 1)); }
+            LOOP_BODY
+            printf 'calls=%s updates=%s attempts=%s\n' "${'$'}install_calls" "${'$'}updates" "${'$'}attempts"
+        """.trimIndent().replace("LOOP_BODY", loop.trimEnd())
+        val file = File.createTempFile("rustterm-retry", ".sh")
+        try {
+            file.writeText(harness)
+            val process = ProcessBuilder("bash", file.absolutePath).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            val code = process.waitFor()
+            assertEquals(output, 0, code)
+            assertTrue(output, output.contains("calls=2 updates=1 attempts=2"))
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** apt writes to the log, so a failed update must print the log tail in the terminal. */
+    @Test
+    fun aptUpdateFailurePrintsTheLogTail() {
+        val script = Provisioning.script(ubuntu)
+        val function = Regex("(?s)update_lists\\(\\) \\{\\n.*?\\n\\}\\n").find(script)?.value
+            ?: throw AssertionError("update_lists missing from the generated script")
+        val dir = File.createTempFile("rustterm-tail", ".d").apply { delete(); mkdirs() }
+        val logFile = File(dir, "provision.log")
+        val harness = dir.resolve("harness.sh")
+        try {
+            harness.writeText(
+                """
+                set -eu
+                LOG=${'$'}1
+                APT_FLAGS=""
+                log() { printf '[RustTerm] %s\n' "${'$'}*"; }
+                apt-get() {
+                  printf 'E: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/noble/InRelease: Could not resolve host\n' >> "${'$'}LOG"
+                  return 100
+                }
+                FUNCTION_BODY
+                update_lists
+                """.trimIndent().replace("FUNCTION_BODY", function.trimEnd())
+            )
+            val process = ProcessBuilder("bash", harness.absolutePath, logFile.absolutePath)
+                .redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            val code = process.waitFor()
+            assertTrue(output, code != 0)
+            assertTrue(output, output.contains("Could not resolve host"))
+            assertTrue(output, output.contains("apt-get update failed"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

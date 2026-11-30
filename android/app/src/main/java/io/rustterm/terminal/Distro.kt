@@ -22,7 +22,7 @@ import android.system.Os
 
 /** Where the Linux root file system lives and how shells are launched in it (or in plain Android). */
 object Distro {
-    /** Guests offered on first launch. Installs from older builds keep Ubuntu selected. */
+    /** Copied once from the pre-rename store, so an existing install keeps its guest and settings. */
     internal fun prefs(ctx: Context): android.content.SharedPreferences {
         val current = ctx.getSharedPreferences("rustterm-distros", Context.MODE_PRIVATE)
         if (current.all.isEmpty()) {

@@ -57,12 +57,16 @@ APT_OPTS="-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 update_lists() {
   log "Updating package lists for ${def.title}"
   # shellcheck disable=SC2086
-  apt-get update -y ${D}APT_FLAGS >>"${D}LOG" 2>&1 || { log "ERROR: apt-get update failed; see ${D}LOG"; exit 1; }
+  if ! apt-get update -y ${D}APT_FLAGS >>"${D}LOG" 2>&1; then
+    log "ERROR: apt-get update failed; last lines of ${D}LOG:"
+    tail -n 20 "${D}LOG" | sed 's/^/[RustTerm]   /'
+    exit 1
+  fi
 }
 install_packages() {
   # shellcheck disable=SC2086
   apt-get install -y --no-install-recommends ${D}APT_OPTS ${D}PACKAGES 2>&1 | tee -a "${D}LOG"
-  return ${D}{PIPESTATUS[0]}
+  return "${D}{PIPESTATUS[0]}"
 }
 os_name=${D}(grep -s '^PRETTY_NAME=' /etc/os-release | cut -d= -f2- | tr -d '"')
 free_mb=${D}(df -Pk / | awk 'NR==2 {print int(${D}4/1024)}')
@@ -77,11 +81,12 @@ log "apt output is shown below and saved to ${D}LOG"
 attempts=0
 while :; do
   attempts=${D}((attempts + 1))
-  install_packages
-  code=${D}?
-  [ "${D}code" -eq 0 ] && break
+  if install_packages; then
+    break
+  fi
   if [ "${D}attempts" -ge 2 ]; then
-    log "ERROR: package installation failed; see ${D}LOG"
+    log "ERROR: package installation failed; last lines of ${D}LOG:"
+    tail -n 20 "${D}LOG" | sed 's/^/[RustTerm]   /'
     exit 1
   fi
   log "Installation failed; refreshing package lists and retrying once"
