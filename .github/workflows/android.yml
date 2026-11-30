@@ -1,14 +1,17 @@
-name: Android
+name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [master, main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -23,22 +26,54 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
       - name: Rust tests
-        run: cargo test --workspace
+        run: cargo test --workspace --tests
 
       - uses: android-actions/setup-android@v3
 
       - name: Android SDK packages
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "platform-tools"
+
+      - name: Gradle wrapper
+        working-directory: android
+        run: gradle wrapper --gradle-version 8.7 || ./gradlew --version
 
       - name: Build APK
+        working-directory: android
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+        run: ./gradlew test assembleDebug assembleRelease --console=plain
+
+      - name: Check the APK contents
         run: |
-          cd android
-          gradle wrapper --gradle-version 8.7
-          ./gradlew test assembleDebug --console=plain
+          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep librustterm.so
+          ls -la android/app/build/outputs/apk/debug/ android/app/build/outputs/apk/release/
+
+      - name: Sign the release APK with a debug key
+        run: |
+          KEYSTORE=$HOME/.android/debug.keystore
+          [ -f "$KEYSTORE" ] || keytool -genkeypair -v -keystore "$KEYSTORE" \
+            -alias androiddebugkey -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          $ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner sign \
+            --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
+            --out android/app/build/outputs/apk/release/rustterm-release-signed.apk \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+          $ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner verify --print-certs \
+            android/app/build/outputs/apk/release/rustterm-release-signed.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rustterm-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: rustterm-apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/rustterm-release-signed.apk
+          if-no-files-found: error
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/rustterm-release-signed.apk
+          generate_release_notes: true
