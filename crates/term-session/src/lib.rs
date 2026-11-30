@@ -5,6 +5,7 @@ pub mod args;
 pub mod bootstrap;
 pub mod deb;
 pub mod provision;
+pub mod storage;
 #[cfg(unix)]
 pub mod session;
 

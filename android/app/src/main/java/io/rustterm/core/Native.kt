@@ -11,7 +11,9 @@ object Native {
     }
 
     external fun create(rows: Int, cols: Int): Long
-    external fun start(handle: Long, dataDir: String, useProot: Boolean): Int
+    external fun start(handle: Long, dataDir: String, sdcardPath: String, useProot: Boolean): Int
+    external fun mode(handle: Long): Int
+    external fun setupStorage(handle: Long, dataDir: String, sdcardPath: String): Int
     external fun write(handle: Long, data: ByteArray): Int
     external fun pump(handle: Long, timeoutMs: Int): Int
     external fun resize(handle: Long, rows: Int, cols: Int): Int

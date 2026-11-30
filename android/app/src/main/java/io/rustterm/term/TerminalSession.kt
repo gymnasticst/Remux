@@ -10,8 +10,10 @@ import java.nio.charset.StandardCharsets
  * Owns one native engine and its reader thread. The thread polls the PTY,
  * feeds the emulator and publishes finished frames to the UI.
  */
-class TerminalSession(private val dataDir: File) {
+class TerminalSession(private val dataDir: File, val name: String) {
     private val handle: Long = Native.create(24, 80)
+
+    val id: Long = handle
 
     private val _frame = MutableStateFlow<ScreenFrame?>(null)
     val frame: StateFlow<ScreenFrame?> = _frame
@@ -22,24 +24,46 @@ class TerminalSession(private val dataDir: File) {
     private val _exited = MutableStateFlow(false)
     val exited: StateFlow<Boolean> = _exited
 
-    private val _usedProot = MutableStateFlow(false)
-    val usedProot: StateFlow<Boolean> = _usedProot
+    /** `Native.mode(handle)`: 1 = PRoot Debian, 0 = native shell, -1 = unknown. */
+    private val _mode = MutableStateFlow(-1)
+    val mode: StateFlow<Int> = _mode
 
     @Volatile private var running = false
     @Volatile private var scrollBack = 0
     private var thread: Thread? = null
 
+    private val sdcard: String? = runCatching {
+        android.os.Environment.getExternalStorageDirectory().absolutePath
+    }.getOrNull()
+
     fun start(rows: Int, cols: Int, useProot: Boolean): Boolean {
         Native.resize(handle, rows, cols)
-        val started = Native.start(handle, dataDir.absolutePath, useProot) == 0
-        if (!started) return false
-        _usedProot.value = useProot && Native.isReady(handle, dataDir.absolutePath)
+        if (Native.start(handle, dataDir.absolutePath, sdcard ?: "", useProot) != 0) return false
+        launchReader()
+        return true
+    }
+
+    /**
+     * Stops the current shell and starts a fresh one. Used after Debian is
+     * installed while a native-shell session is already on screen.
+     */
+    fun restart(rows: Int, cols: Int, useProot: Boolean): Boolean {
+        running = false
+        thread?.join(500)
+        scrollBack = 0
+        if (Native.start(handle, dataDir.absolutePath, sdcard ?: "", useProot) != 0) return false
+        launchReader()
+        return true
+    }
+
+    private fun launchReader() {
+        _mode.value = Native.mode(handle)
+        _exited.value = false
         running = true
         thread = Thread({ readLoop() }, "rustterm-reader").apply {
             isDaemon = true
             start()
         }
-        return true
     }
 
     private fun readLoop() {
@@ -64,7 +88,7 @@ class TerminalSession(private val dataDir: File) {
         val offset = scrollBack.coerceIn(0, history)
         val parsed = ScreenFrame.parse(Native.frame(handle, offset))
         if (parsed != null) _frame.value = parsed
-        _title.value = Native.title(handle) ?: ""
+        _title.value = Native.title(handle)?.takeIf { it.isNotBlank() } ?: name
     }
 
     fun write(data: ByteArray) {
@@ -96,6 +120,10 @@ class TerminalSession(private val dataDir: File) {
     fun isScrolled(): Boolean = scrollBack > 0
 
     fun ready(): Boolean = Native.isReady(handle, dataDir.absolutePath)
+
+    /** Binds shared storage into Debian; needs [restart] to take effect. */
+    fun setupStorage(): Int =
+        Native.setupStorage(handle, dataDir.absolutePath, sdcard ?: "")
 
     /**
      * Installs base packages and Node.js 24 inside Debian. Runs on the IO

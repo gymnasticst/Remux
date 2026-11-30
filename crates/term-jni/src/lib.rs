@@ -66,7 +66,7 @@ impl Engine {
         let rootfs = rootfs_path(&data_dir);
         let proot_bin = proot_path(&data_dir);
         let (mode, mut options) = if proot.use_proot && term_session::bootstrap::is_installed(&rootfs) && proot_bin.exists() {
-            (LaunchMode::Proot, LaunchOptions::proot(rootfs, proot_bin))
+            (LaunchMode::Proot, LaunchOptions::proot(rootfs.clone(), proot_bin))
         } else {
             (LaunchMode::Native, LaunchOptions::native())
         };
@@ -76,6 +76,15 @@ impl Engine {
             let _ = std::fs::create_dir_all(&tmp);
             options.extra_env.push(("LD_LIBRARY_PATH".into(), libs.to_string_lossy().into_owned()));
             options.extra_env.push(("PROOT_TMP_DIR".into(), tmp.to_string_lossy().into_owned()));
+            if !proot.sdcard.as_os_str().is_empty() {
+                let sdcard: &std::path::Path = &proot.sdcard;
+                // Best effort: a missing /storage mount must not kill the shell.
+                let _ = term_session::storage::setup(&rootfs, sdcard);
+                options.extra_binds = term_session::storage::default_binds(sdcard)
+                    .into_iter()
+                    .map(|b| (b.android, b.debian))
+                    .collect();
+            }
         }
         let rows = self.term.rows() as u16;
         let cols = self.term.cols() as u16;
@@ -214,6 +223,21 @@ impl Engine {
         )
     }
 
+    /// Binds Android shared storage into the Debian rootfs, the equivalent of
+    /// `termux-setup-storage`.
+    pub fn setup_storage(rootfs: &std::path::Path, sdcard: &std::path::Path) -> Result<usize, String> {
+        term_session::storage::setup(rootfs, sdcard).map_err(|e| e.to_string())
+    }
+
+    /// 1 when the last `start` used PRoot, 0 for the native shell.
+    #[cfg(unix)]
+    pub fn launch_mode(&self) -> u8 {
+        match self.mode {
+            LaunchMode::Proot => 1,
+            LaunchMode::Native => 0,
+        }
+    }
+
     pub fn image_url(abi: &str) -> Option<(&'static str, &'static str)> {
         let arch = term_session::Arch::from_android_abi(abi)?;
         let image = term_session::bootstrap::image(arch);
@@ -226,9 +250,11 @@ impl Engine {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct ProotSetup {
     pub use_proot: bool,
+    /// Android shared storage root; empty disables the storage setup.
+    pub sdcard: std::path::PathBuf,
 }
 
 #[cfg(all(test, unix))]

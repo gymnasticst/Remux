@@ -19,6 +19,9 @@ pub struct LaunchOptions {
     pub cwd: String,
     pub term: String,
     pub extra_env: Vec<(String, String)>,
+    /// Extra bind mounts as `(android path, path inside Debian)`, used for
+    /// shared storage.
+    pub extra_binds: Vec<(String, String)>,
 }
 
 impl LaunchOptions {
@@ -30,6 +33,7 @@ impl LaunchOptions {
             cwd: "/root".into(),
             term: "xterm-256color".into(),
             extra_env: Vec::new(),
+            extra_binds: Vec::new(),
         }
     }
 
@@ -41,6 +45,7 @@ impl LaunchOptions {
             cwd: "/".into(),
             term: "xterm-256color".into(),
             extra_env: Vec::new(),
+            extra_binds: Vec::new(),
         }
     }
 
@@ -120,6 +125,10 @@ impl LaunchOptions {
             "-w".into(),
             self.cwd.clone(),
         ];
+        for (android, debian) in &self.extra_binds {
+            args.push("-b".into());
+            args.push(format!("{android}:{debian}"));
+        }
         for (key, value) in self.env() {
             args.push("-e".into());
             args.push(format!("{key}={value}"));
@@ -171,6 +180,14 @@ mod tests {
         let args = opts.args();
         assert!(args.windows(2).any(|w| w == ["-e", "TERM=xterm-256color"]));
         assert!(args.windows(2).any(|w| w == ["-e", "FOO=bar"]));
+    }
+
+    #[test]
+    fn extra_binds_become_bind_mounts() {
+        let mut opts = LaunchOptions::proot("/r", "/p");
+        opts.extra_binds.push(("/storage/emulated/0/Download".into(), "/sdcard/Download".into()));
+        let args = opts.args();
+        assert!(args.windows(2).any(|w| w == ["-b", "/storage/emulated/0/Download:/sdcard/Download"]));
     }
 
     #[test]

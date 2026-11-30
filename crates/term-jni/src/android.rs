@@ -37,18 +37,65 @@ pub extern "system" fn Java_io_rustterm_core_Native_start(
     _class: JClass,
     handle: jlong,
     data_dir: JString,
+    sdcard: JString,
     use_proot: jboolean,
 ) -> jint {
     let Some(engine) = (unsafe { engine(handle) }) else {
         return -1;
     };
-    let Ok(dir) = env.get_string(&data_dir) else {
+    let (Ok(dir), Ok(sd)) = (env.get_string(&data_dir), env.get_string(&sdcard)) else {
         return -1;
     };
     let dir: String = dir.into();
-    let setup = crate::ProotSetup { use_proot: use_proot != 0 };
+    let sd: String = sd.into();
+    let setup = crate::ProotSetup {
+        use_proot: use_proot != 0,
+        sdcard: std::path::PathBuf::from(sd),
+    };
     match engine.lock().unwrap().start(dir, setup) {
         Ok(()) => 0,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_rustterm_core_Native_mode(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jint {
+    #[cfg(unix)]
+    {
+        match (unsafe { engine(handle) }) {
+            Some(engine) => engine.lock().unwrap().launch_mode() as jint,
+            None => -1,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_rustterm_core_Native_setupStorage(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    data_dir: JString,
+    sdcard: JString,
+) -> jint {
+    if unsafe { engine(handle) }.is_none() {
+        return -1;
+    }
+    let (Ok(dir), Ok(sd)) = (env.get_string(&data_dir), env.get_string(&sdcard)) else {
+        return -1;
+    };
+    let dir: String = dir.into();
+    let sd: String = sd.into();
+    let rootfs = term_session::rootfs_path(std::path::Path::new(&dir));
+    match Engine::setup_storage(&rootfs, std::path::Path::new(&sd)) {
+        Ok(count) => count as jint,
         Err(_) => -1,
     }
 }

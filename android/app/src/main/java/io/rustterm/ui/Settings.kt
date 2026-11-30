@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 enum class CursorStyle { Block, Underline, Bar }
 
 data class TerminalSettings(
-    val paletteName: String = "Dracula",
+    val paletteName: String = "Amoled",
     val fontSizeSp: Float = 14f,
     val cursorStyle: CursorStyle = CursorStyle.Block,
     val backgroundOpacity: Float = 1f,
