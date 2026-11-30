@@ -3,6 +3,16 @@ name = "term-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VT100/xterm terminal emulator core: grid, scrollback, SGR, alt screen"
+description = "Terminal emulator core: VT parser, screen buffer, PTY, key/mouse encoding"
+
+[lib]
+name = "term_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["jni-api"]
+jni-api = ["jni"]
 
 [dependencies]
+libc = "0.2"
+jni = { version = "0.21", optional = true }

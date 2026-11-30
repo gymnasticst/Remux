@@ -24,6 +24,7 @@ jobs:
         run: |
           rustup update stable
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --locked || cargo install --locked cargo-ndk
 
       - name: Rust tests
         run: cargo test --workspace --tests
@@ -34,14 +35,14 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "platform-tools"
+            "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "platform-tools"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Gradle wrapper
         working-directory: android
         run: |
-          if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.7; fi
+          if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.9; fi
           chmod +x gradlew
 
       - name: Build APK
@@ -52,7 +53,8 @@ jobs:
 
       - name: Check the APK contents
         run: |
-          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep librustterm.so
+          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep libterm_core.so
+          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep libproot
           ls -la android/app/build/outputs/apk/debug/ android/app/build/outputs/apk/release/
 
       - name: Sign the release APK with a debug key
@@ -61,33 +63,40 @@ jobs:
           [ -f "$KEYSTORE" ] || keytool -genkeypair -v -keystore "$KEYSTORE" \
             -alias androiddebugkey -storepass android -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          $ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner sign \
+          $ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner sign \
             --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
             --out android/app/build/outputs/apk/release/rustterm-release-signed.apk \
             android/app/build/outputs/apk/release/app-release-unsigned.apk
-          $ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner verify --print-certs \
+          $ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner verify --print-certs \
             android/app/build/outputs/apk/release/rustterm-release-signed.apk
 
-      - name: Rename the APKs
+      - name: Name the APKs by app and version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          AAPT2="$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt2"
+          BADGING=$("$AAPT2" dump badging android/app/build/outputs/apk/debug/app-debug.apk)
+          APP=$(printf '%s\n' "$BADGING" | sed -n "s/^application-label:'\([^']*\)'$/\1/p" | head -n1)
+          VERSION=$(printf '%s\n' "$BADGING" | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" | head -n1)
+          [ -n "$APP" ] || { echo "::error::Cannot read the application label from app-debug.apk"; exit 1; }
+          [ -n "$VERSION" ] || { echo "::error::Cannot read versionName from app-debug.apk"; exit 1; }
+          if [[ "$GITHUB_REF_NAME" == v* && "${GITHUB_REF_NAME#v}" != "$VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app version $VERSION"
+            exit 1
+          fi
           STAGE=rustterm-dist
           mkdir -p "$STAGE"
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-             "$STAGE/RustTerm-$VERSION-debug.apk"
-          cp android/app/build/outputs/apk/release/rustterm-release-signed.apk \
-             "$STAGE/RustTerm-$VERSION.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$STAGE/$APP-$VERSION-debug.apk"
+          cp android/app/build/outputs/apk/release/rustterm-release-signed.apk "$STAGE/$APP-$VERSION.apk"
           ls -la "$STAGE"
 
       - uses: actions/upload-artifact@v4
         with:
           name: rustterm-apk
-          path: rustterm-dist/RustTerm-*.apk
+          path: rustterm-dist/*.apk
           if-no-files-found: error
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: rustterm-dist/RustTerm-*.apk
+          files: rustterm-dist/*.apk
           generate_release_notes: true
