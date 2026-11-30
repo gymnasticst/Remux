@@ -350,46 +350,7 @@ class SettingsActivity : Activity() {
             else tr("Not set up. Run setup-storage in a terminal, or tap here."),
         ) { finishWith("storage") }
 
-        // The RE toolchain starts only inside a managed Ubuntu guest.
-        if (installedDef != null && installedDef.id == Ubuntu.def.id) {
-            sectionTitle(tr("Ubuntu RE tools"))
-            val toolsCard = card()
-            actionRow(toolsCard, tr("RustTerm manager"), tr("Status, diagnostics, updates, rollback and backups in an interactive menu")) {
-                finishWith("rustterm_menu", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Retry failed installation"), tr("Installs only missing or damaged components")) {
-                finishWith("rustterm_retry", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Check for updates"), tr("Opens the update log in a separate tab")) {
-                finishWith("rustterm_update", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Ubuntu system package maintenance"), tr("Close all terminal sessions first; running processes are never killed")) {
-                finishWith("rustterm_system_update", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Tool status"), tr("Checks every component of the managed Ubuntu")) {
-                finishWith("rustterm_status", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Full diagnostics"), tr("Checks OpenCode, MCP, tools and the ARM64 architecture")) {
-                finishWith("rustterm_doctor", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Backups"), tr("Full or selective copy, private/shared/SAF, encryption and verification")) {
-                finishWith("rustterm_backup", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Log retention"), tr("Automatic cleanup after 30 days or above 500 MB")) {
-                finishWith("rustterm_logs", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Installation logs"), tr("Full command output lives in /var/log/rustterm")) {
-                finishWith("rustterm_logs", installedDef.id)
-            }
-            actionRow(toolsCard, tr("OpenCode · Orchestrator"), tr("Global OpenCode; provider sign-in through /connect")) {
-                finishWith("rustterm_opencode", installedDef.id)
-            }
-            actionRow(toolsCard, tr("Manual Ubuntu migration"), tr("Needs a backup and separate confirmation; never runs automatically")) {
-                confirm(tr("Manual migration"), tr("Before changing the existing Ubuntu the wizard offers a backup, its location and encryption. Continue?"), tr("Open wizard")) {
-                    finishWith("rustterm_migrate", installedDef.id)
-                }
-            }
-        }
+        // RustTerm provisions the guest itself; the RTools maintenance menu is retired.
 
         // Terminal
         sectionTitle(tr("Terminal"))

@@ -68,11 +68,6 @@ object Distro {
         // First-run permission may be granted before the Linux rootfs exists.
         // Populate ~/storage when this guest is opened; never modify user files on failure.
         if (StorageSetup.hasAccess(ctx)) runCatching { StorageSetup.finish(ctx) }
-        // Only a newly managed Ubuntu receives updated RustTerm scripts automatically.
-        // Legacy guests are preserved until the user explicitly chooses migration.
-        if (File(rootfs(ctx, def), "var/lib/rustterm/rustterm-first-run").isFile) {
-            runCatching { ReToolsGuest.ensure(ctx, rootfs(ctx, def)) }
-        }
         // Existing guests finish the first-run long before this feature existed, so the
         // base installer is dropped in here and started by the login shell hook.
         if (!File(rootfs(ctx, def), Provisioning.MARKER).isFile) {

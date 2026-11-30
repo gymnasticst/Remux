@@ -202,30 +202,17 @@ done
             if (bundled && !prebuilt) {
                 throw IllegalStateException("Full APK image is missing its verified-ready marker; no fallback APT installation")
             }
-            // The RE toolchain is managed for Ubuntu only; the base environment
-            // (packages + Node.js) is installed for every distribution.
-            val toolchain = if (def.id == Ubuntu.def.id) {
-                "printf '%s\\n' '=== RustTerm initial global tool installation / safe resume ==='; " +
-                    "if rustterm dpkg doctor; then RUSTTERM_COMPACT=1 rustterm install all; " +
-                    "else printf '%s\\n' '[PAUSED] dpkg check failed. No automatic APT retry.' " +
-                    "'Run rustterm dpkg doctor; inspect the result before rustterm dpkg repair.'; false; fi"
-            } else {
-                "printf '%s\\n' '=== ${def.title}: base environment ready. RE tooling is Ubuntu-only. ==='"
-            }
+            // RustTerm provisions the guest itself; the RTools bootstrap is retired.
             val initialAction = if (prebuilt) {
-                "printf '%s\\n' '=== Checking bundled RustTerm Full ==='; RUSTTERM_OFFLINE_BOOT=1 rustterm doctor"
+                "printf '%s\\n' '=== Checking bundled RustTerm Full ==='; true"
             } else {
                 "printf '%s\\n' '=== RustTerm base packages and Node.js 24 ==='; " +
                     "/usr/local/bin/rustterm-base-provision; provision=${'$'}?; " +
                     "if [ \"${'$'}provision\" -ne 0 ]; then " +
                     "printf '%s\\n' '[PAUSED] Base package installation failed; it resumes on the next start.' " +
-                    "'Log: /var/log/rustterm-base-provision.log'; false; else $toolchain; fi"
+                    "'Log: /var/log/rustterm-base-provision.log'; false; else true; fi"
             }
-            val followUpDoctor = when {
-                prebuilt -> "RUSTTERM_OFFLINE_BOOT=1 rustterm doctor"
-                def.id == Ubuntu.def.id -> "rustterm doctor"
-                else -> "true"
-            }
+            val followUpDoctor = "true"
             val guest = """
                 mkdir -p /var/log
                 { $initialAction; } 2>&1 | tee -a $report
