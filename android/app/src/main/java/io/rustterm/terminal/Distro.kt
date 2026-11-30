@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import io.rustterm.distro.DistroCatalog
+import io.rustterm.distro.Provisioning
 import io.rustterm.distro.DistroDef
 import io.rustterm.distro.Ubuntu
 import java.io.File
@@ -71,6 +72,11 @@ object Distro {
         // Legacy guests are preserved until the user explicitly chooses migration.
         if (File(rootfs(ctx, def), "var/lib/rustterm/rustterm-first-run").isFile) {
             runCatching { ReToolsGuest.ensure(ctx, rootfs(ctx, def)) }
+        }
+        // Existing guests finish the first-run long before this feature existed, so the
+        // base installer is dropped in here and started by the login shell hook.
+        if (!File(rootfs(ctx, def), Provisioning.MARKER).isFile) {
+            runCatching { Provisioning.ensure(def, rootfs(ctx, def), AndroidFs) }
         }
         // Apply safe filesystem compatibility fixes to previously installed guests as well.
         runCatching { GuestMaintenance.prepare(rootfs(ctx, def), AndroidFs) { Os.stat(it.absolutePath).st_mode } }

@@ -25,6 +25,7 @@ import android.widget.Toast
 import io.rustterm.config.KeyLayout
 import io.rustterm.config.ThemeDef
 import io.rustterm.config.Themes
+import io.rustterm.distro.Ubuntu
 import java.util.Locale
 
 /** Appearance, text, cursor, keyboard/mouse and terminal settings. Changes apply immediately. */
@@ -324,7 +325,7 @@ class SettingsActivity : Activity() {
         if (installedDef != null) {
             val def = installedDef
             actionRow(linux, "${def.title} ${def.release}",
-                "Установлен. Автоматически открывается в RustTerm.") {
+                tr("Installed. Opens automatically in RustTerm.")) {
                 finishWith("select", def.id)
             }
             actionRow(linux, "Reinstall ${def.title}", "Re-downloads the selected Linux (deletes its packages and home)") {
@@ -338,60 +339,55 @@ class SettingsActivity : Activity() {
                 }
             }
         } else {
-            actionRow(linux, "Установить Ubuntu 24.04 LTS", "Загрузка Ubuntu ARM64 из официального образа") {
+            actionRow(linux, tr("Install Ubuntu 24.04 LTS"), tr("Downloads Ubuntu ARM64 from the official image")) {
                 finishWith("install")
             }
         }
         val access = StorageSetup.hasAccess(this)
         actionRow(
             linux, tr("Shared storage"),
-            if (access) "Access granted. ~/storage has links to Downloads, DCIM, Pictures, Music, Movies and Documents."
-            else "Not set up. Run setup-storage in a terminal, or tap here.",
+            if (access) tr("Access granted. ~/storage has links to Downloads, DCIM, Pictures, Music, Movies and Documents.")
+            else tr("Not set up. Run setup-storage in a terminal, or tap here."),
         ) { finishWith("storage") }
 
-        // Global Ubuntu RustTerm maintenance, with no project-specific setup screen.
-        // was retired: OpenCode, agents and MCP are installed globally.
-        sectionTitle("RustTerm · OpenCode · MCP")
-        val toolsCard = card()
-        if (installedDef != null) {
-            actionRow(toolsCard, "Управление RustTerm", "Интерактивное меню: статус, диагностика, обновления, откат и резервные копии") {
+        // The RE toolchain starts only inside a managed Ubuntu guest.
+        if (installedDef != null && installedDef.id == Ubuntu.def.id) {
+            sectionTitle(tr("Ubuntu RE tools"))
+            val toolsCard = card()
+            actionRow(toolsCard, tr("RustTerm manager"), tr("Status, diagnostics, updates, rollback and backups in an interactive menu")) {
                 finishWith("rustterm_menu", installedDef.id)
             }
-            actionRow(toolsCard, "Повторить неудавшуюся установку", "Установить только отсутствующие или повреждённые компоненты") {
+            actionRow(toolsCard, tr("Retry failed installation"), tr("Installs only missing or damaged components")) {
                 finishWith("rustterm_retry", installedDef.id)
             }
-            actionRow(toolsCard, "Проверить обновления", "Открыть журнал обновлений в отдельной вкладке") {
+            actionRow(toolsCard, tr("Check for updates"), tr("Opens the update log in a separate tab")) {
                 finishWith("rustterm_update", installedDef.id)
             }
-            actionRow(toolsCard, "Обслуживание системных пакетов Ubuntu", "Только после закрытия всех терминальных сессий; работающие процессы не завершаются принудительно") {
+            actionRow(toolsCard, tr("Ubuntu system package maintenance"), tr("Close all terminal sessions first; running processes are never killed")) {
                 finishWith("rustterm_system_update", installedDef.id)
             }
-            actionRow(toolsCard, "Состояние инструментов", "Проверить все компоненты управляемой Ubuntu") {
+            actionRow(toolsCard, tr("Tool status"), tr("Checks every component of the managed Ubuntu")) {
                 finishWith("rustterm_status", installedDef.id)
             }
-            actionRow(toolsCard, "Полная диагностика", "Проверить OpenCode, MCP, инструменты и архитектуру ARM64") {
+            actionRow(toolsCard, tr("Full diagnostics"), tr("Checks OpenCode, MCP, tools and the ARM64 architecture")) {
                 finishWith("rustterm_doctor", installedDef.id)
             }
-            actionRow(toolsCard, "Резервные копии", "Выбор полной/выборочной копии, private/shared/SAF, шифрование и проверка") {
+            actionRow(toolsCard, tr("Backups"), tr("Full or selective copy, private/shared/SAF, encryption and verification")) {
                 finishWith("rustterm_backup", installedDef.id)
             }
-            actionRow(toolsCard, "Хранение журналов", "Автоматическая очистка после 30 дней или при превышении 500 МБ") {
+            actionRow(toolsCard, tr("Log retention"), tr("Automatic cleanup after 30 days or above 500 MB")) {
                 finishWith("rustterm_logs", installedDef.id)
             }
-            actionRow(toolsCard, "Журналы установки", "Подробный вывод команд доступен в /var/log/rustterm") {
+            actionRow(toolsCard, tr("Installation logs"), tr("Full command output lives in /var/log/rustterm")) {
                 finishWith("rustterm_logs", installedDef.id)
             }
-            actionRow(toolsCard, "OpenCode · Orchestrator", "Глобальный OpenCode; авторизация провайдеров через /connect") {
+            actionRow(toolsCard, tr("OpenCode · Orchestrator"), tr("Global OpenCode; provider sign-in through /connect")) {
                 finishWith("rustterm_opencode", installedDef.id)
             }
-            actionRow(toolsCard, "Ручная миграция Ubuntu", "Требуется резервное копирование и отдельное подтверждение; не выполняется автоматически") {
-                confirm("Ручная миграция", "Перед изменением существующей Ubuntu мастер предложит резервную копию, расположение и шифрование. Продолжить?", "Открыть мастер") {
+            actionRow(toolsCard, tr("Manual Ubuntu migration"), tr("Needs a backup and separate confirmation; never runs automatically")) {
+                confirm(tr("Manual migration"), tr("Before changing the existing Ubuntu the wizard offers a backup, its location and encryption. Continue?"), tr("Open wizard")) {
                     finishWith("rustterm_migrate", installedDef.id)
                 }
-            }
-        } else {
-            actionRow(toolsCard, "RustTerm installer", "Ubuntu 24.04 ARM64 установится автоматически в первой вкладке") {
-                Toast.makeText(this, "Сначала установите Ubuntu", Toast.LENGTH_LONG).show()
             }
         }
 

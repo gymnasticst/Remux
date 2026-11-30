@@ -98,5 +98,15 @@ log "Base environment ready."
         w.dir("var/lib/rustterm", 0x1ED)
         w.dir("var/log", 0x1ED)
         w.write(SCRIPT, script(def), 0x1ED)
+        w.write(PROFILE, PROFILE_TEXT, 0x1A4)
     }
+
+    /** Runs the installer from the first interactive login shell until its marker exists. */
+    const val PROFILE = "etc/profile.d/rustterm-provision.sh"
+    private const val PROFILE_TEXT = """
+# RUSTTERM_BASE_PROVISION_V1: guests installed before this feature never ran the installer.
+[ -f /var/lib/rustterm/base-provisioned ] && return 0
+[ -x /usr/local/bin/rustterm-base-provision ] || return 0
+/usr/local/bin/rustterm-base-provision
+"""
 }
