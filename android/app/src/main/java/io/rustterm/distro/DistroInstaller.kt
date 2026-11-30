@@ -206,6 +206,7 @@ class DistroInstaller(
             }
             progress(Progress(Stage.CONFIGURE, 0, 0, "Configuring"))
             def.configure(staging, fs)
+            Provisioning.ensure(def, staging, fs)
             ImageHistory.prepareNewInstall(staging, fs)
             if (!GuestShellPath.isUsable(staging, def.shell.first())) {
                 throw InstallException("${def.title} image has no usable ${def.shell.first()} shell. Existing Linux data was preserved.")

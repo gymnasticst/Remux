@@ -202,15 +202,30 @@ done
             if (bundled && !prebuilt) {
                 throw IllegalStateException("Full APK image is missing its verified-ready marker; no fallback APT installation")
             }
-            val initialAction = if (prebuilt) {
-                "printf '%s\\n' '=== Checking bundled RustTerm Full ==='; RUSTTERM_OFFLINE_BOOT=1 rustterm doctor"
-            } else {
+            // The RE toolchain is managed for Ubuntu only; the base environment
+            // (packages + Node.js) is installed for every distribution.
+            val toolchain = if (def.id == Ubuntu.def.id) {
                 "printf '%s\\n' '=== RustTerm initial global tool installation / safe resume ==='; " +
                     "if rustterm dpkg doctor; then RUSTTERM_COMPACT=1 rustterm install all; " +
                     "else printf '%s\\n' '[PAUSED] dpkg check failed. No automatic APT retry.' " +
                     "'Run rustterm dpkg doctor; inspect the result before rustterm dpkg repair.'; false; fi"
+            } else {
+                "printf '%s\\n' '=== ${def.title}: base environment ready. RE tooling is Ubuntu-only. ==='"
             }
-            val followUpDoctor = if (prebuilt) "RUSTTERM_OFFLINE_BOOT=1 rustterm doctor" else "rustterm doctor"
+            val initialAction = if (prebuilt) {
+                "printf '%s\\n' '=== Checking bundled RustTerm Full ==='; RUSTTERM_OFFLINE_BOOT=1 rustterm doctor"
+            } else {
+                "printf '%s\\n' '=== RustTerm base packages and Node.js 24 ==='; " +
+                    "/usr/local/bin/rustterm-base-provision; provision=${'$'}?; " +
+                    "if [ \"${'$'}provision\" -ne 0 ]; then " +
+                    "printf '%s\\n' '[PAUSED] Base package installation failed; it resumes on the next start.' " +
+                    "'Log: /var/log/rustterm-base-provision.log'; false; else $toolchain; fi"
+            }
+            val followUpDoctor = when {
+                prebuilt -> "RUSTTERM_OFFLINE_BOOT=1 rustterm doctor"
+                def.id == Ubuntu.def.id -> "rustterm doctor"
+                else -> "true"
+            }
             val guest = """
                 mkdir -p /var/log
                 { $initialAction; } 2>&1 | tee -a $report
@@ -247,7 +262,7 @@ done
             staging.writeText(script)
             require(staging.renameTo(ready)) { "Cannot publish ${def.title} launch script" }
             append(ctx, if (prebuilt) "\n[${def.title}] Verified bundled rootfs; checking preinstalled tools.\n"
-                else "\n[${def.title}] Verified rootfs; entering ${def.title} for tool installation.\n")
+                else "\n[${def.title}] Verified rootfs; installing base packages and Node.js 24.\n")
             synchronized(lock) { if (!watcherAttached && !downloading) started = false }
         } catch (error: Exception) {
             Log.e(TAG, "Cannot complete ${def.title} bootstrap", error)

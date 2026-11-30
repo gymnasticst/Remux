@@ -1,0 +1,102 @@
+package io.rustterm.distro
+
+import java.io.File
+
+/** Packages every guest receives after installation, plus the distro-specific additions. */
+class ProvisionRules(
+    /** Packages only this distribution ships or needs. */
+    val extraPackages: List<String> = emptyList(),
+    /** Extra apt-get(8) flags, e.g. rolling releases that change release metadata. */
+    val aptFlags: String = "",
+)
+
+/**
+ * Installs the base development environment (git, curl, Python, a compiler toolchain)
+ * and Node.js 24+ inside the guest from the official linux-arm64 archive.
+ *
+ * The script is placed in the root file system during installation and executed on the
+ * first interactive launch, so an interrupted run continues where it stopped: the marker
+ * is written only after every step succeeded.
+ */
+object Provisioning {
+    const val SCRIPT = "usr/local/bin/rustterm-base-provision"
+    const val MARKER = "/var/lib/rustterm/base-provisioned"
+
+    private const val D = "$"
+
+    val basePackages = listOf(
+        "git", "curl", "wget", "ca-certificates", "gnupg", "jq", "less", "nano",
+        "unzip", "xz-utils", "tar", "procps", "psmisc", "python3", "python3-pip",
+        "python3-venv", "build-essential", "openssh-client", "tzdata", "ripgrep",
+    )
+
+    fun packages(def: DistroDef): List<String> = basePackages + def.provision.extraPackages
+
+    /** Guest-side script text. Pure so tests can inspect exactly what runs. */
+    fun script(def: DistroDef): String {
+        val packages = packages(def).joinToString(" ")
+        val aptFlags = def.provision.aptFlags.trim()
+        return """
+#!/bin/bash
+# RUSTTERM_BASE_PROVISION_V1
+# Installed by RustTerm for ${def.title} ${def.release}. Safe to re-run; no user files are changed.
+set -eu
+MARKER=$MARKER
+LOG=/var/log/rustterm-base-provision.log
+PACKAGES="$packages"
+APT_FLAGS="$aptFlags"
+mkdir -p /var/lib/rustterm /var/log /usr/local/bin
+log() { printf '[RustTerm] %s\n' "${D}*" | tee -a "${D}LOG"; }
+if [ -f "${D}MARKER" ]; then
+  log "Base environment already installed; nothing to do."
+  exit 0
+fi
+export DEBIAN_FRONTEND=noninteractive
+log "Updating package lists for ${def.title}"
+# shellcheck disable=SC2086
+apt-get update -y ${D}APT_FLAGS >>"${D}LOG" 2>&1 || { log "ERROR: apt-get update failed; see ${D}LOG"; exit 1; }
+log "Installing base packages: ${D}PACKAGES"
+# shellcheck disable=SC2086
+apt-get install -y --no-install-recommends ${D}PACKAGES >>"${D}LOG" 2>&1 || { log "ERROR: package installation failed; see ${D}LOG"; exit 1; }
+node_major() {
+  command -v node >/dev/null 2>&1 || return 1
+  v=${D}(node -v 2>/dev/null) || return 1
+  v=${D}{v#v}
+  printf '%s' "${D}{v%%.*}"
+}
+major=${D}(node_major || true)
+if [ -n "${D}{major:-}" ] && [ "${D}major" -ge 24 ] 2>/dev/null; then
+  log "Node.js ${D}(node -v) is already installed."
+else
+  log "Installing Node.js 24 (official linux-arm64 build)"
+  tmp=${D}(mktemp -d)
+  trap 'rm -rf "${D}tmp"' EXIT
+  base=https://nodejs.org/dist/latest-v24.x
+  curl -fsSL "${D}base/SHASUMS256.txt" -o "${D}tmp/SHASUMS256.txt" || { log "ERROR: cannot download Node.js checksums"; exit 1; }
+  name=${D}(awk '{print ${D}2}' "${D}tmp/SHASUMS256.txt" | grep -E '^node-v24\.[0-9.]+-linux-arm64\.tar\.xz$' | head -n 1)
+  if [ -z "${D}name" ]; then
+    log "ERROR: no linux-arm64 Node.js 24 build listed in SHASUMS256.txt"
+    exit 1
+  fi
+  ( cd "${D}tmp" && awk -v n="${D}name" '${D}2 == n' SHASUMS256.txt > SHA256.local && curl -fsSLO "${D}base/${D}name" && sha256sum -c SHA256.local ) >>"${D}LOG" 2>&1 || { log "ERROR: Node.js download failed checksum verification; see ${D}LOG"; exit 1; }
+  tar -xJf "${D}tmp/${D}name" -C /usr/local --strip-components=1 --no-same-owner >>"${D}LOG" 2>&1 || { log "ERROR: cannot unpack Node.js archive; see ${D}LOG"; exit 1; }
+  major=${D}(node_major || true)
+  if [ -z "${D}{major:-}" ] || [ "${D}major" -lt 24 ] 2>/dev/null; then
+    log "ERROR: Node.js 24 is not available after unpacking"
+    exit 1
+  fi
+  log "Installed Node.js ${D}(node -v) and npm ${D}(npm -v)."
+fi
+printf '%s\n' "${D}(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${D}MARKER"
+log "Base environment ready."
+""".trimIndent() + "\n"
+    }
+
+    fun ensure(def: DistroDef, root: File, fs: FsOps) {
+        val w = RootWriter(root, fs)
+        w.dir("usr/local/bin", 0x1ED)
+        w.dir("var/lib/rustterm", 0x1ED)
+        w.dir("var/log", 0x1ED)
+        w.write(SCRIPT, script(def), 0x1ED)
+    }
+}

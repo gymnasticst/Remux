@@ -22,6 +22,8 @@ class DistroDef(
     val archiveXz: Boolean = false,
     /** Archives that wrap the root file system in one top-level directory. */
     val stripTopDir: String? = null,
+    /** Post-install environment: package names and apt flags that differ per distribution. */
+    val provision: ProvisionRules = ProvisionRules(),
 )
 
 enum class ImageFormat { OCI, SHA256SUMS, SHA256_FILE }
@@ -133,8 +135,8 @@ object Ubuntu {
             alias ll='ls -lah'
             export EDITOR=nano
             if [ ! -e "${'$'}HOME/.rustterm-ubuntu-hint" ]; then
-              echo "Ubuntu 24.04 LTS in RustTerm. First:  apt update"
-              echo "Then: apt install python3 git nano"
+              echo "Ubuntu 24.04 LTS in RustTerm. Base packages and Node.js 24 install automatically."
+              echo "Add more with: apt install <package>"
               : > "${'$'}HOME/.rustterm-ubuntu-hint"
             fi
         """.trimIndent() + "\n", 0x1ED)
@@ -182,8 +184,8 @@ object Debian {
             alias ll='ls -lah'
             export EDITOR=nano
             if [ ! -e "${'$'}HOME/.rustterm-debian-hint" ]; then
-              echo "Debian 12 (bookworm) in RustTerm. First:  apt update"
-              echo "Then: apt install python3 git nano"
+              echo "Debian 12 (bookworm) in RustTerm. Base packages and Node.js 24 install automatically."
+              echo "Add more with: apt install <package>"
               : > "${'$'}HOME/.rustterm-debian-hint"
             fi
         """.trimIndent() + "\n", 0x1ED)
@@ -202,6 +204,11 @@ object Kali {
         imageFormat = ImageFormat.SHA256SUMS,
         archivePath = ARCHIVE, metadataPath = "SHA256SUMS",
         archiveXz = true, stripTopDir = "kali-arm64",
+        // Rolling release: apt must accept changed release metadata, and Kali names netcat explicitly.
+        provision = ProvisionRules(
+            extraPackages = listOf("netcat-traditional"),
+            aptFlags = "--allow-releaseinfo-change",
+        ),
     )
 
     fun configure(root: File, fs: FsOps) {
@@ -231,8 +238,8 @@ object Kali {
             alias ll='ls -lah'
             export EDITOR=nano
             if [ ! -e "${'$'}HOME/.rustterm-kali-hint" ]; then
-              echo "Kali rolling in RustTerm. First:  apt update"
-              echo "Then: apt install nmap sqlmap"
+              echo "Kali rolling in RustTerm. Base packages and Node.js 24 install automatically."
+              echo "Extra tools: apt install nmap sqlmap"
               : > "${'$'}HOME/.rustterm-kali-hint"
             fi
         """.trimIndent() + "\n", 0x1ED)
