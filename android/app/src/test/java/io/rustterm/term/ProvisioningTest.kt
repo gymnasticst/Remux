@@ -137,4 +137,44 @@ class ProvisioningTest {
             dir.deleteRecursively()
         }
     }
+
+    /** Two failed installs must stop the script and show the apt log tail, not just name the log file. */
+    @Test
+    fun aptInstallFailureAfterRetryPrintsTheLogTail() {
+        val script = Provisioning.script(ubuntu)
+        val loop = Regex("attempts=0\\nwhile :; do\\n(?:.*\\n)*?done\\n").find(script)?.value
+            ?: throw AssertionError("retry loop missing from the generated script")
+        val dir = File.createTempFile("rustterm-install-tail", ".d").apply { delete(); mkdirs() }
+        val logFile = File(dir, "provision.log")
+        val harness = dir.resolve("harness.sh")
+        try {
+            harness.writeText(
+                """
+                set -eu
+                LOG=${'$'}1
+                log() { printf '[RustTerm] %s\n' "${'$'}*"; }
+                install_calls=0
+                install_packages() {
+                  install_calls=${'$'}((install_calls + 1))
+                  printf 'E: Unable to fetch some archives, maybe run apt-get update\n' >> "${'$'}LOG"
+                  return 100
+                }
+                updates=0
+                update_lists() { updates=${'$'}((updates + 1)); }
+                LOOP_BODY
+                printf 'unreachable calls=%s updates=%s\n' "${'$'}install_calls" "${'$'}updates"
+                """.trimIndent().replace("LOOP_BODY", loop.trimEnd())
+            )
+            val process = ProcessBuilder("bash", harness.absolutePath, logFile.absolutePath)
+                .redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            val code = process.waitFor()
+            assertTrue(output, code != 0)
+            assertTrue(output, output.contains("package installation failed"))
+            assertTrue(output, output.contains("Unable to fetch some archives"))
+            assertTrue(output, !output.contains("unreachable"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
