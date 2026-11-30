@@ -32,7 +32,7 @@ jobs:
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "platform-tools"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
@@ -68,19 +68,26 @@ jobs:
           $ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner verify --print-certs \
             android/app/build/outputs/apk/release/rustterm-release-signed.apk
 
+      - name: Rename the APKs
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          STAGE=rustterm-dist
+          mkdir -p "$STAGE"
+          cp android/app/build/outputs/apk/debug/app-debug.apk \
+             "$STAGE/RustTerm-$VERSION-debug.apk"
+          cp android/app/build/outputs/apk/release/rustterm-release-signed.apk \
+             "$STAGE/RustTerm-$VERSION.apk"
+          ls -la "$STAGE"
+
       - uses: actions/upload-artifact@v4
         with:
           name: rustterm-apk
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/rustterm-release-signed.apk
+          path: rustterm-dist/RustTerm-*.apk
           if-no-files-found: error
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/rustterm-release-signed.apk
+          files: rustterm-dist/RustTerm-*.apk
           generate_release_notes: true
