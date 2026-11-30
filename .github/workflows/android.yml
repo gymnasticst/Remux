@@ -1,0 +1,44 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Rust toolchain and Android targets
+        run: |
+          rustup update stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
+      - name: Rust tests
+        run: cargo test --workspace
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+
+      - name: Build APK
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+        run: |
+          cd android
+          gradle wrapper --gradle-version 8.7
+          ./gradlew test assembleDebug --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustterm-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

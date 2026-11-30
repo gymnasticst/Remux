@@ -1,0 +1,15 @@
+[package]
+name = "term-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "JNI bridge between the Android app and the Rust terminal core"
+
+[lib]
+name = "rustterm"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+term-core = { path = "../term-core" }
+term-session = { path = "../term-session" }
+jni = "0.21"

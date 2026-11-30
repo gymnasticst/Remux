@@ -1,0 +1,8 @@
+[package]
+name = "term-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "VT100/xterm terminal emulator core: grid, scrollback, SGR, alt screen"
+
+[dependencies]

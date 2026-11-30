@@ -1,0 +1,15 @@
+[package]
+name = "term-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Debian rootfs bootstrap and proot-backed terminal sessions"
+
+[dependencies]
+tar = "0.4"
+xz2 = "0.1"
+flate2 = "1"
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
