@@ -1,5 +1,6 @@
 # RustTerm
 [![CodeQL](https://github.com/gymnasticst/rustterm/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/gymnasticst/rustterm/actions/workflows/github-code-scanning/codeql)
+
 Терминал для Android на Rust: ядро эмуляции, PTY, Debian под PRoot с Node 24,
 вкладки, общее хранилище (`/sdcard`), анимации, темы и поддержка Samsung DeX.
 
