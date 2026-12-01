@@ -91,6 +91,7 @@ object Distro {
             runCatching { Provisioning.ensure(def, rootfs(ctx, def), AndroidFs) }
         }
         // Apply safe filesystem compatibility fixes to previously installed guests as well.
+        runCatching { Provisioning.ensureMarks(rootfs(ctx, def), AndroidFs) }
         runCatching { GuestMaintenance.prepare(rootfs(ctx, def), AndroidFs) { Os.stat(it.absolutePath).st_mode } }
         runCatching { AptDiagnostics.ensure(rootfs(ctx, def), AndroidFs) }
         // Reuse a stable PRoot hard-link backing store across tabs and package upgrades.

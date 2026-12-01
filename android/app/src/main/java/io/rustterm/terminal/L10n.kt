@@ -3,7 +3,14 @@ package io.rustterm.terminal
 import android.content.Context
 import java.util.Locale
 
-/** Programmatic view translations. Preserve English as the fallback for untranslated diagnostics. */
+/**
+ * Translates the English UI strings used across the app through Android string
+ * resources: `values/strings.xml` holds the English originals and
+ * `values-ru/strings.xml` the Russian translations. The resource name is derived
+ * from the English text by [key], so a changed literal falls back to English
+ * instead of silently keeping a stale translation; `StringCatalogTest` checks
+ * that every UI literal in the sources has an entry in both files.
+ */
 object L10n {
     fun russian(ctx: Context): Boolean = when (Prefs.language(ctx)) {
         "ru" -> true
@@ -11,160 +18,21 @@ object L10n {
         else -> Locale.getDefault().language.equals("ru", ignoreCase = true)
     }
 
-    private val ru = mapOf(
-        "Allow RustTerm to access shared files?" to "Разрешить RustTerm доступ к общим файлам?",
-        "Before installing Linux, RustTerm can request access to shared storage. This lets Linux use Downloads, Documents and other shared folders via ~/storage. Android requires you to enable All files access in Settings; RustTerm cannot grant it itself. You can skip this step and install Linux without shared storage, then enable it later in Settings." to "Перед установкой Linux RustTerm может запросить доступ к общей памяти телефона. После разрешения Downloads, Documents и другие папки будут доступны в Linux через ~/storage. Разрешение «Доступ ко всем файлам» выдаётся только в настройках Android. Этот шаг можно пропустить и установить Linux без доступа к общей памяти; разрешение можно выдать позже в настройках.",
-        "Open Android access settings" to "Открыть настройки доступа Android",
-        "Install Linux without shared storage" to "Установить Linux без доступа к памяти",
-        "Appearance" to "Внешний вид",
-        "Installed. Opens automatically in RustTerm." to "Установлен. Автоматически открывается в RustTerm.",
-        "Install Ubuntu 24.04 LTS" to "Установить Ubuntu 24.04 LTS",
-        "Downloads Ubuntu ARM64 from the official image" to "Загрузка Ubuntu ARM64 из официального образа",
-        "Access granted. ~/storage has links to Downloads, DCIM, Pictures, Music, Movies and Documents." to "Доступ выдан. В ~/storage есть ссылки на Downloads, DCIM, Pictures, Music, Movies и Documents.",
-        "Not set up. Run setup-storage in a terminal, or tap here." to "Не настроено. Запустите setup-storage в терминале или нажмите здесь.",
-        "Ubuntu RE tools" to "Инструменты RE для Ubuntu",
-        "RustTerm manager" to "Управление RustTerm",
-        "Status, diagnostics, updates, rollback and backups in an interactive menu" to "Интерактивное меню: статус, диагностика, обновления, откат и резервные копии",
-        "Retry failed installation" to "Повторить неудавшуюся установку",
-        "Installs only missing or damaged components" to "Установить только отсутствующие или повреждённые компоненты",
-        "Check for updates" to "Проверить обновления",
-        "Opens the update log in a separate tab" to "Открыть журнал обновлений в отдельной вкладке",
-        "Ubuntu system package maintenance" to "Обслуживание системных пакетов Ubuntu",
-        "Close all terminal sessions first; running processes are never killed" to "Только после закрытия всех терминальных сессий; работающие процессы не завершаются принудительно",
-        "Tool status" to "Состояние инструментов",
-        "Checks every component of the managed Ubuntu" to "Проверить все компоненты управляемой Ubuntu",
-        "Full diagnostics" to "Полная диагностика",
-        "Checks OpenCode, MCP, tools and the ARM64 architecture" to "Проверить OpenCode, MCP, инструменты и архитектуру ARM64",
-        "Backups" to "Резервные копии",
-        "Full or selective copy, private/shared/SAF, encryption and verification" to "Полная или выборочная копия, private/shared/SAF, шифрование и проверка",
-        "Log retention" to "Хранение журналов",
-        "Automatic cleanup after 30 days or above 500 MB" to "Автоматическая очистка после 30 дней или при превышении 500 МБ",
-        "Installation logs" to "Журналы установки",
-        "Full command output lives in /var/log/rustterm" to "Подробный вывод команд доступен в /var/log/rustterm",
-        "Global OpenCode; provider sign-in through /connect" to "Глобальный OpenCode; авторизация провайдеров через /connect",
-        "Manual Ubuntu migration" to "Ручная миграция Ubuntu",
-        "Needs a backup and separate confirmation; never runs automatically" to "Требуется резервная копия и отдельное подтверждение; не выполняется автоматически",
-        "Manual migration" to "Ручная миграция",
-        "Before changing the existing Ubuntu the wizard offers a backup, its location and encryption. Continue?" to "Перед изменением существующей Ubuntu мастер предложит резервную копию, расположение и шифрование. Продолжить?",
-        "Open wizard" to "Открыть мастер",
-        "Customize colors" to "Настроить цвета",
-        "Custom colors are applied on top of the preset" to "Пользовательские цвета применяются поверх темы",
-        "Background, text, cursor and accent" to "Фон, текст, курсор и акцент",
-        "Background, cursor, accent, selection and 16 ANSI colors" to "Фон, курсор, акцент, выделение и 16 цветов ANSI",
-        "Selection" to "Выделение",
-        "Toolbar" to "Панель вкладок",
-        "Panel background" to "Фон панелей",
-        "Secondary text" to "Второстепенный текст",
-        "Terminal animations" to "Анимации терминала",
-        "Smooth tab changes without slowing command output; follows Android animation settings" to "Плавное переключение вкладок без замедления вывода; учитывает настройки анимаций Android",
-        "Text" to "Текст",
-        "Imported font" to "Импортированный шрифт",
-        "Import font file…" to "Импортировать шрифт…",
-        "Font" to "Шрифт",
-        "Monospace fonts only" to "Только моноширинные шрифты",
-        "Text size" to "Размер текста",
-        "Line height" to "Высота строки",
-        "Ligatures" to "Лигатуры",
-        "-> => != become single glyphs in JetBrains Mono and Fira Code" to "Сочетания ->, => и != отображаются едиными символами",
-        "Bold text uses bright colors" to "Яркие цвета для жирного текста",
-        "Cursor" to "Курсор",
-        "Style" to "Стиль",
-        "\"Program default\" follows what vim and shells ask for" to "По умолчанию — управление из программы (например, vim)",
-        "Program default" to "Как в программе",
-        "Block" to "Блок",
-        "Underline" to "Подчёркивание",
-        "Bar" to "Вертикальная черта",
-        "Blinking" to "Мигание",
-        "Steady" to "Без мигания",
-        "Keyboard and mouse" to "Клавиатура и мышь",
-        "Copy and paste shortcuts" to "Сочетания копирования и вставки",
-        "Ctrl+Insert, Shift+Insert and the Win key (Meta+C / Meta+V) always work" to "Ctrl+Insert, Shift+Insert и Meta+C / Meta+V работают всегда",
-        "Terminal: Ctrl+Shift+C / V" to "Терминал: Ctrl+Shift+C / V",
-        "Smart: also Ctrl+C and Ctrl+V" to "Умный: также Ctrl+C и Ctrl+V",
-        "Right click" to "Правая кнопка мыши",
-        "Works inside programs that use the mouse too (tmux, vim). Shift+right click sends it to the program." to "Работает и в программах с поддержкой мыши (tmux, vim). Shift + правая кнопка передаёт нажатие программе.",
-        "Context menu" to "Контекстное меню",
-        "Paste" to "Вставить",
-        "Programs can set the clipboard" to "Программы могут использовать буфер обмена",
-        "Lets tmux and vim copy to Android (OSC 52)" to "Позволяет tmux и vim копировать в Android через OSC 52",
-        "Tap clicks inside programs" to "Касания как нажатия мыши",
-        "A tap sends a mouse click to programs that use the mouse" to "Касание передаётся программам как щелчок мыши",
-        "Copy on select (mouse)" to "Копировать выделенное мышью",
-        "Releasing the mouse after dragging copies the selection" to "Выделение копируется после отпускания кнопки мыши",
-        "Haptic feedback on keys" to "Вибрация при нажатии клавиш",
-        "Extra keys bar" to "Панель дополнительных клавиш",
-        "Auto hides it with a hardware keyboard and in DeX" to "Автоматически скрывается с физической клавиатурой и в DeX",
-        "Auto" to "Автоматически",
-        "Always show" to "Всегда показывать",
-        "Never show" to "Никогда не показывать",
-        "Extra keys layout" to "Раскладка дополнительных клавиш",
-        "Linux and storage" to "Linux и память",
-        "Shared storage" to "Общее хранилище",
-        "Terminal" to "Терминал",
-        "Bell" to "Звуковой сигнал",
-        "Nothing" to "Отключён",
-        "Vibrate" to "Вибрация",
-        "Flash the screen" to "Мигание экрана",
-        "Scrollback" to "Буфер прокрутки",
-        "Applies to new tabs" to "Для новых вкладок",
-        "Keep screen on" to "Не выключать экран",
-        "Compatibility mode" to "Режим совместимости",
-        "Disables PRoot seccomp acceleration. Try only if Linux fails to start; may break APT on some devices. Applies to new tabs." to "Отключает ускорение seccomp в PRoot. Включайте только при проблемах запуска Linux: на некоторых устройствах возможны ошибки APT. Для новых вкладок.",
-        "About" to "О приложении",
-        "Licenses" to "Лицензии",
-        "Fonts, proot, Debian" to "Шрифты, PRoot и Linux",
-        "Reset all settings" to "Сбросить настройки",
-        "Colors, fonts, keys and shortcuts go back to defaults" to "Восстановить цвета, шрифты, клавиши и сочетания по умолчанию",
-        "Reset all settings?" to "Сбросить все настройки?",
-        "Reset" to "Сбросить",
-        "Background" to "Фон",
-        "Accent" to "Акцент",
-        "Apply" to "Применить",
-        "Use a colour like #1A1B26" to "Введите цвет, например #1A1B26",
-        "Save" to "Сохранить",
-        "Default" to "По умолчанию",
-        "One row per line, keys separated by spaces.\n" to "Одна строка на ряд, клавиши разделяются пробелами.\n",
-        "No file picker available" to "Выбор файлов недоступен",
-        "Font imported" to "Шрифт импортирован",
-        "Choose your Linux system" to "Выберите Linux-дистрибутив",
-        "This APK has no PRoot binary. Linux cannot run; the Android shell is available." to "В APK отсутствует PRoot. Linux не запустится, доступна оболочка Android.",
-        "Use the Android shell" to "Использовать оболочку Android",
-        "Downloading and verifying ARM64 Linux. Keep RustTerm open until setup finishes." to "Загрузка и проверка Linux для ARM64. Не закрывайте RustTerm до завершения установки.",
-        "Contacting the mirror…" to "Подключение к серверу…",
-        "Verifying checksum…" to "Проверка контрольной суммы…",
-        "Configuring…" to "Настройка…",
-        "Done" to "Готово",
-        "Cancel" to "Отмена",
-        "Installation failed" to "Ошибка установки",
-        "Try again" to "Повторить",
-        "Use the Android shell only" to "Только оболочка Android",
-        "RustTerm startup recovery" to "Восстановление запуска RustTerm",
-        "Android recorded an unexpected termination or an unfinished startup. " to "Android зафиксировал сбой или незавершённый запуск. ",
-        "The error report below can identify whether the app crashed or was killed by the system." to "Отчёт ниже поможет определить, завершилось ли приложение с ошибкой или было остановлено системой.",
-        "Copy diagnostic log" to "Скопировать журнал ошибок",
-        "Open without starting terminal" to "Открыть без терминала",
-        "Try normal startup" to "Обычный запуск",
-        "No terminal sessions\nTap + to open a new shell" to "Нет терминальных сессий\nНажмите +, чтобы открыть оболочку",
-        "Recovery mode\n\nTerminal startup is disabled.\nOpen Settings from the menu, or restart normally." to "Режим восстановления\n\nЗапуск терминала отключён.\nОткройте настройки в меню или перезапустите приложение.",
-        "RustTerm could not initialize\n\n" to "Не удалось запустить RustTerm\n\n",
-        "Copy the error and send it with the APK version." to "Скопируйте ошибку и приложите версию APK.",
-        "Diagnostic copied" to "Диагностика скопирована",
-        "Rename" to "Переименовать",
-        "Close" to "Закрыть",
-        "Close other tabs" to "Закрыть другие вкладки",
-        "Rename tab" to "Переименовать вкладку",
-        "Settings" to "Настройки",
-        "New tab" to "Новая вкладка",
-        "New shell" to "Новая оболочка",
-        "Close tab" to "Закрыть вкладку",
-        "Close all tabs" to "Закрыть все вкладки",
-        "Open settings" to "Открыть настройки",
-        "No output" to "Нет вывода",
-        "Language" to "Язык",
-        "Follow system" to "Как в системе",
-        "Russian" to "Русский",
-        "English" to "English"
-    )
+    /** Stable resource name: `"Reset all settings?"` becomes `s_reset_all_settings_q`. */
+    fun key(english: String): String {
+        var name = english.lowercase(Locale.ROOT).map { if (it.isLetterOrDigit()) it else '_' }
+            .joinToString("")
+        name = name.replace(Regex("_+"), "_").trim('_')
+        if (english.trimEnd().endsWith('?')) name += "_q"
+        return "s_$name"
+    }
 
-    fun t(ctx: Context, english: String): String = if (russian(ctx)) ru[english] ?: english else english
+    private val ids = HashMap<String, Int>()
+
+    fun t(ctx: Context, english: String): String {
+        val id = ids.getOrPut(english) {
+            ctx.resources.getIdentifier(key(english), "string", ctx.packageName)
+        }
+        return if (id != 0) ctx.getString(id) else english
+    }
 }

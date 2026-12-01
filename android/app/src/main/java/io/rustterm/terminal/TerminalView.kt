@@ -566,6 +566,12 @@ class TerminalView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** Highlights cells [c0, c1] on viewport row [row], e.g. for a search hit. */
+    fun selectCells(row: Int, c0: Int, c1: Int) {
+        if (row < 0) return
+        setSelection(c0, row, c1.coerceAtLeast(c0), row)
+    }
+
     fun clearSelection() {
         selecting = false
         mouseSelecting = false

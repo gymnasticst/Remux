@@ -176,6 +176,58 @@ pub extern "system" fn Java_io_rustterm_terminal_Native_nativeScrollBottom<'l>(_
     })
 }
 
+/// Case-insensitive search over scrollback and the grid. Hits are encoded as
+/// `line:col:len;line:col:len;…` (absolute line, first cell, cell count).
+#[no_mangle]
+pub extern "system" fn Java_io_rustterm_terminal_Native_nativeSearch<'l>(
+    mut env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    h: jlong,
+    query: JString<'l>,
+) -> jstring {
+    let Ok(query) = env.get_string(&query) else { return std::ptr::null_mut() };
+    let query: String = query.into();
+    guard(std::ptr::null_mut(), || {
+        let Some(s) = (unsafe { sess(h) }) else { return jstr(&mut env, "") };
+        let hits = s.lock().screen.search(&query, 500);
+        let mut out = String::new();
+        for (i, (line, col, len)) in hits.iter().enumerate() {
+            if i > 0 {
+                out.push(';');
+            }
+            out.push_str(&format!("{line}:{col}:{len}"));
+        }
+        jstr(&mut env, &out)
+    })
+}
+
+/// Scrolls so the absolute `line` is at the top of the viewport; returns its row.
+#[no_mangle]
+pub extern "system" fn Java_io_rustterm_terminal_Native_nativeScrollTo<'l>(
+    _env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    h: jlong,
+    line: jint,
+) -> jint {
+    guard(-1, || {
+        let Some(s) = (unsafe { sess(h) }) else { return -1 };
+        s.lock().screen.scroll_to_line(line.max(0) as usize) as jint
+    })
+}
+
+/// Number of lines kept in scrollback; the viewport offset is `len - line`.
+#[no_mangle]
+pub extern "system" fn Java_io_rustterm_terminal_Native_nativeScrollbackLen<'l>(
+    _env: JNIEnv<'l>,
+    _this: JObject<'l>,
+    h: jlong,
+) -> jint {
+    guard(0, || {
+        let Some(s) = (unsafe { sess(h) }) else { return 0 };
+        s.lock().screen.scrollback_len() as jint
+    })
+}
+
 #[no_mangle]
 pub extern "system" fn Java_io_rustterm_terminal_Native_nativeKey<'l>(
     _env: JNIEnv<'l>,
@@ -367,6 +419,7 @@ pub extern "system" fn Java_io_rustterm_terminal_Native_nativeEvents<'l>(mut env
                     Event::Clipboard(c) => out.push_str(&format!("C\u{1f}{}", c)),
                     Event::Cwd(c) => out.push_str(&format!("D\u{1f}{}", c)),
                     Event::Prompt(k) => out.push_str(&format!("P\u{1f}{}", *k as char)),
+                    Event::CommandDone(code) => out.push_str(&format!("F\u{1f}{}", code)),
                     Event::Command(c) => out.push_str(&format!("X\u{1f}{}", c)),
                 }
             }

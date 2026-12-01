@@ -10,7 +10,9 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Binder
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import io.rustterm.distro.LaunchSpec
 
@@ -23,6 +25,9 @@ class SessionService : Service() {
 
     private val binder = LocalBinder()
     private var foreground = false
+    private val main = Handler(Looper.getMainLooper())
+    /** Set by the Activity: notifications are suppressed while the terminal is on screen. */
+    @Volatile var uiVisible = false
     /** True only if Android actually accepted startForeground(). */
     val isForeground: Boolean get() = foreground
     var foregroundError: String? = null
@@ -52,6 +57,9 @@ class SessionService : Service() {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "RustTerm terminal sessions", NotificationManager.IMPORTANCE_LOW)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(COMMAND_CHANNEL, "Command results", NotificationManager.IMPORTANCE_DEFAULT)
             )
         } catch (e: RuntimeException) {
             Log.e(TAG, "Cannot create notification channel", e)
@@ -94,6 +102,7 @@ class SessionService : Service() {
         val s = TerminalSession.start(spec, cols, rows, Prefs.scrollbackMb(this) * 1024 * 1024) ?: return null
         if (spec.title == "SystemMaintenance") systemMaintenanceSession = s
         s.onOwnerExit = { release(s) }
+        s.onCommandFinished = { code, seconds -> main.post { notifyCommandFinished(s, code, seconds) } }
         if (firstTab) sessions.add(0, s) else sessions.add(s)
         updateNotification()
         return s
@@ -107,6 +116,7 @@ class SessionService : Service() {
         if (session.defaultTitle == "Setup") FirstRunBootstrap.consoleExited()
         selectedSession = SessionChoice.restore(sessions, selectedSession)
         session.onOwnerExit = null
+        session.onCommandFinished = null
         session.release()
         if (sessions.isEmpty()) {
             leaveForeground()
@@ -155,6 +165,29 @@ class SessionService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
+    /** Posts "command finished" only when the app is in the background and the command was long. */
+    private fun notifyCommandFinished(session: TerminalSession, code: Int, seconds: Long) {
+        if (uiVisible || seconds < MIN_COMMAND_SECONDS) return
+        val open = PendingIntent.getActivity(
+            this, 2, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val title = if (code == 0) L10n.t(this, "Command finished") else L10n.t(this, "Command failed") + " ($code)"
+        val text = session.title + " · " + seconds + " " + L10n.t(this, "s")
+        val notification = Notification.Builder(this, COMMAND_CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        try {
+            getSystemService(NotificationManager::class.java).notify(COMMAND_NOTIF_BASE + session.id, notification)
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Cannot post the command notification", e)
+        }
+    }
+
     private fun buildNotification(): Notification {
         val exit = PendingIntent.getService(
             this, 0, Intent(this, SessionService::class.java).setAction(ACTION_EXIT),
@@ -167,11 +200,11 @@ class SessionService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_info_details)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(if (n == 1) "1 terminal session" else "$n terminal sessions")
+            .setContentText(L10n.t(this, "Terminal sessions") + ": $n")
             .setContentIntent(open)
             .addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), "Exit", exit
+                    Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), L10n.t(this, "Exit"), exit
                 ).build()
             )
             .setOngoing(true)
@@ -200,6 +233,9 @@ class SessionService : Service() {
     companion object {
         private const val TAG = "RustTermService"
         private const val CHANNEL_ID = "sessions"
+        private const val COMMAND_CHANNEL = "commands"
+        private const val COMMAND_NOTIF_BASE = 1000
+        private const val MIN_COMMAND_SECONDS = 5L
         private const val NOTIF_ID = 1
         const val ACTION_EXIT = "io.rustterm.terminal.EXIT"
     }

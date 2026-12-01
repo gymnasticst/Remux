@@ -32,6 +32,9 @@ object Native {
     @JvmStatic external fun nativeSnapshot(h: Long, buf: ByteBuffer): Int
     @JvmStatic external fun nativeScroll(h: Long, delta: Int): Boolean
     @JvmStatic external fun nativeScrollBottom(h: Long)
+    @JvmStatic external fun nativeSearch(h: Long, query: String): String
+    @JvmStatic external fun nativeScrollTo(h: Long, line: Int): Int
+    @JvmStatic external fun nativeScrollbackLen(h: Long): Int
     @JvmStatic external fun nativeKey(h: Long, key: Int, ch: Int, mods: Int)
     @JvmStatic external fun nativeMouse(h: Long, button: Int, action: Int, x: Int, y: Int, mods: Int): Boolean
     @JvmStatic external fun nativePaste(h: Long, text: String)

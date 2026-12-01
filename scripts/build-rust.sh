@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Cross-compiles the Rust core for every Android ABI and drops the shared
-# libraries into app/src/main/jniLibs, where the Android plugin picks them up.
+# Cross-compiles the Rust core (crates/term-core) for every Android ABI the app
+# ships and drops libterm_core.so into app/src/main/jniLibs, where the Android
+# plugin picks it up. Gradle builds the same library through cargo-ndk; this
+# script is the offline/manual path and must stay in sync with abiFilters.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 if [[ -z "$NDK" ]]; then
-    for candidate in "$HOME/android-sdk/ndk"/*; do
+    for candidate in "$SDK"/ndk/*; do
         [[ -d "$candidate" ]] && NDK="$candidate"
     done
 fi
@@ -34,14 +37,13 @@ build() {
             "CC_${target}=$TOOLCHAIN/$clang" \
             "AR_${target}=$TOOLCHAIN/llvm-ar" \
             "RANLIB_${target}=$TOOLCHAIN/llvm-ranlib" \
-            "$CARGO" build --release --target "$target" -p term-jni
+            "$CARGO" build --release --target "$target" -p term-core --features jni-api
     )
     mkdir -p "$OUT/$abi"
-    cp "$ROOT/target/$target/release/librustterm.so" "$OUT/$abi/librustterm.so"
+    cp "$ROOT/target/$target/release/libterm_core.so" "$OUT/$abi/libterm_core.so"
 }
 
 build arm64-v8a aarch64-linux-android "aarch64-linux-android$API-clang"
-build armeabi-v7a armv7-linux-androideabi "armv7a-linux-androideabi$API-clang"
 build x86_64 x86_64-linux-android "x86_64-linux-android$API-clang"
 
 echo "Rust libraries installed into $OUT"

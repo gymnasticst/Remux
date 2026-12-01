@@ -88,6 +88,7 @@ class MainActivity : Activity() {
     private var lastBell = 0L
     private var startupFailed = false
     private var serviceBound = false
+    private var resumed = false
     private var pendingSpec: LaunchSpec? = null
     private var pendingFreshInstall = false
 
@@ -96,6 +97,7 @@ class MainActivity : Activity() {
             if (startupFailed) return
             try {
                 service = (binder as SessionService.LocalBinder).service
+                service?.uiVisible = resumed
                 onServiceReady()
             } catch (error: Exception) {
                 showStartupError(error)
@@ -293,6 +295,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        service?.uiVisible = true
         if (startupFailed || !::term.isInitialized) return
         val v = Prefs.version(this)
         if (v != seenVersion) {
@@ -312,6 +316,12 @@ class MainActivity : Activity() {
         // Returning from Android settings must restore keyboard focus without
         // forcing the IME to pop open over the terminal.
         if (current != null && term.visibility == View.VISIBLE && !term.hasFocus()) term.requestFocus()
+    }
+
+    override fun onPause() {
+        resumed = false
+        service?.uiVisible = false
+        super.onPause()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -369,8 +379,49 @@ class MainActivity : Activity() {
         keysPanel.visibility = if (hide) View.GONE else View.VISIBLE
     }
 
-    // ---- menu (actions only; every setting lives in Settings) ------------------------------------
+    // ---- search -------------------------------------------------------------------------------
 
+    private var lastSearch: String = ""
+
+    private fun showSearch() {
+        val session = current ?: return
+        val input = EditText(this).apply {
+            hint = tr("Text to find")
+            setSingleLine()
+            setText(lastSearch)
+        }
+        var hits: List<SearchHit> = emptyList()
+        var index = 0
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(tr("Search scrollback"))
+            .setView(input)
+            .setPositiveButton(tr("Find next"), null)
+            .setNegativeButton(tr("Close"), null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val query = input.text.toString()
+                if (query.isBlank()) return@setOnClickListener
+                if (query != lastSearch || hits.isEmpty()) {
+                    lastSearch = query
+                    hits = session.search(query)
+                    index = 0
+                }
+                if (hits.isEmpty()) {
+                    dialog.setTitle(tr("Nothing found"))
+                    return@setOnClickListener
+                }
+                val hit = hits[index % hits.size]
+                val row = session.scrollToLine(hit.line)
+                if (row >= 0) term.selectCells(row, hit.col, hit.col + hit.length - 1)
+                dialog.setTitle("${tr("Match")} ${index % hits.size + 1} ${tr("of")} ${hits.size}")
+                index++
+            }
+        }
+        dialog.show()
+    }
+
+    // ---- menu (actions only; every setting lives in Settings) ------------------------------------
     private fun showMenu(anchor: View) {
         val popup = PopupMenu(this, anchor, Gravity.END)
         val m = popup.menu
@@ -379,7 +430,8 @@ class MainActivity : Activity() {
         m.add(0, 4, 32, tr("Close tab"))
         if (!StorageSetup.hasAccess(this) || !StorageSetup.isSetUp(this)) m.add(0, 5, 33, "Set up storage access…")
         m.add(0, 6, 34, tr("Settings"))
-        m.add(0, 7, 35, "Exit and stop shells")
+        m.add(0, 7, 35, tr("Exit and stop shells"))
+        m.add(0, 8, 29, tr("Find in scrollback…"))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 2 -> startFreshInstall()
@@ -391,6 +443,7 @@ class MainActivity : Activity() {
                     service?.exitAll()
                     finishAndRemoveTask()
                 }
+                8 -> showSearch()
             }
             true
         }

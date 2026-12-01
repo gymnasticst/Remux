@@ -411,3 +411,49 @@ fn private_osc_7701_carries_commands_to_the_host() {
     feed(&mut t, "\x1b]7701;a\x01b\x07");
     assert_eq!(t.screen.take_events(), vec![Event::Command("ab".into())], "control characters are stripped");
 }
+
+#[test]
+fn search_reports_cells_for_ascii_and_wide_text() {
+    let mut t = term(20, 4);
+    feed(&mut t, "alpha ERROR beta\r\n");
+    assert_eq!(t.screen.search("error", 10), vec![(0, 6, 5)]);
+    feed(&mut t, "日本 ERROR");
+    assert_eq!(t.screen.search("ERROR", 10), vec![(0, 6, 5), (1, 5, 5)], "wide characters take two cells");
+}
+
+#[test]
+fn search_reaches_scrollback_lines() {
+    let mut t = term(12, 3);
+    for i in 0..6 {
+        feed(&mut t, &format!("line {i} ERROR\r\n"));
+    }
+    let hits = t.screen.search("error", 100);
+    assert_eq!(hits.len(), 6);
+    assert!(hits[0].0 < t.screen.scrollback_len(), "oldest hit lives in scrollback");
+    assert_eq!((hits[0].1, hits[0].2), (7, 5));
+}
+
+#[test]
+fn scroll_to_line_maps_absolute_lines_to_viewport_rows() {
+    let mut t = term(10, 3);
+    for i in 0..6 {
+        feed(&mut t, &format!("line{i}\r\n"));
+    }
+    let sb = t.screen.scrollback_len();
+    assert!(sb >= 4);
+    assert_eq!(t.screen.scroll_to_line(sb - 3), 0);
+    assert_eq!(t.screen.scroll_to_line(sb), 0);
+    assert_eq!(t.screen.scroll_to_line(sb + 2), 2);
+    t.screen.scroll_to_bottom();
+    assert_eq!(t.screen.scroll_to_line(0), 0);
+}
+
+#[test]
+fn osc_133_marks_and_exit_status_become_events() {
+    let mut t = term(20, 4);
+    feed(&mut t, "\x1b]133;A\x07\x1b]133;C\x07out\x1b]133;D;7\x07");
+    assert_eq!(
+        t.screen.take_events(),
+        vec![Event::Prompt(b'A'), Event::Prompt(b'C'), Event::CommandDone(7)]
+    );
+}

@@ -81,6 +81,8 @@ pub enum Event {
     Clipboard(String),
     Cwd(String),
     Prompt(u8),
+    /// OSC 133;D: the foreground command finished with this exit status.
+    CommandDone(i32),
     /// Private OSC 7701: a command from a program in the shell to the host app (e.g. `setup-storage`).
     Command(String),
 }
@@ -620,6 +622,81 @@ impl Screen {
         if self.view_offset != 0 {
             self.view_offset = 0;
             self.touch_all();
+        }
+    }
+
+    // ----- search ----------------------------------------------------------
+
+    /// Addressable lines: scrollback (oldest first) followed by the active grid.
+    pub fn line_count(&self) -> usize {
+        self.scrollback.len() + self.rows
+    }
+
+    fn line_row(&self, line: usize) -> Option<&Row> {
+        let sb = self.scrollback.len();
+        if line < sb {
+            self.scrollback.get(line)
+        } else {
+            self.grids[self.active].get(line - sb)
+        }
+    }
+
+    /// Case-insensitive search over scrollback and the active grid.
+    /// Each hit is `(absolute line, first cell, cell count)`; stops after `limit`.
+    pub fn search(&self, needle: &str, limit: usize) -> Vec<(usize, usize, usize)> {
+        let needle: Vec<char> = needle.chars().flat_map(|c| c.to_lowercase()).collect();
+        if needle.is_empty() || limit == 0 {
+            return Vec::new();
+        }
+        let mut hits = Vec::new();
+        'lines: for line in 0..self.line_count() {
+            let Some(row) = self.line_row(line) else { continue };
+            let mut chars: Vec<char> = Vec::with_capacity(row.cells.len());
+            let mut cells: Vec<usize> = Vec::with_capacity(row.cells.len());
+            for (i, cell) in row.cells.iter().enumerate() {
+                if cell.ch == CONT {
+                    continue;
+                }
+                let text = if cell.ch & CLUSTER_BIT != 0 {
+                    self.clusters
+                        .get((cell.ch & !CLUSTER_BIT) as usize)
+                        .cloned()
+                        .unwrap_or_default()
+                } else {
+                    char::from_u32(cell.ch).map(|c| c.to_string()).unwrap_or_default()
+                };
+                for lowered in text.chars().flat_map(|c| c.to_lowercase()) {
+                    chars.push(lowered);
+                    cells.push(i);
+                }
+            }
+            if chars.len() < needle.len() {
+                continue;
+            }
+            for start in 0..=chars.len() - needle.len() {
+                if chars[start..start + needle.len()] == needle[..] {
+                    let first = cells[start];
+                    let last = cells[start + needle.len() - 1];
+                    hits.push((line, first, last - first + 1));
+                    if hits.len() >= limit {
+                        break 'lines;
+                    }
+                }
+            }
+        }
+        hits
+    }
+
+    /// Scrolls so `line` is at the top of the viewport and returns its viewport row.
+    pub fn scroll_to_line(&mut self, line: usize) -> usize {
+        let sb = self.scrollback.len();
+        if line >= sb {
+            self.view_offset = 0;
+            (line - sb).min(self.rows.saturating_sub(1))
+        } else {
+            self.view_offset = sb - line;
+            self.touch_all();
+            0
         }
     }
 
@@ -1476,8 +1553,17 @@ impl Perform for Screen {
                 }
             }
             "133" => {
-                if let Some(k) = rest.bytes().next() {
-                    self.push_event(Event::Prompt(k));
+                let mut parts = rest.split(';');
+                if let Some(k) = parts.next().and_then(|k| k.bytes().next()) {
+                    if k == b'D' {
+                        let code = parts
+                            .next()
+                            .and_then(|c| c.trim().parse::<i32>().ok())
+                            .unwrap_or(0);
+                        self.push_event(Event::CommandDone(code));
+                    } else {
+                        self.push_event(Event::Prompt(k));
+                    }
                 }
             }
             _ => {}

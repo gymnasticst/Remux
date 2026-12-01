@@ -364,6 +364,14 @@ class SettingsActivity : Activity() {
         // About
         sectionTitle(tr("About"))
         val about = card()
+        val installedVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        } catch (e: Exception) {
+            "?"
+        }
+        actionRow(about, tr("Check for updates"), "${tr("Installed version")} $installedVersion") {
+            AppUpdate.check(this, installedVersion)
+        }
         actionRow(about, tr("Licenses"), tr("Fonts, proot, Ubuntu")) { showLicenses() }
         actionRow(about, tr("Reset all settings"), tr("Colors, fonts, keys and shortcuts go back to defaults")) {
             AlertDialog.Builder(this)

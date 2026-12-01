@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Prepare reproducible Android ARM64 PRoot native libraries for the APK.
+"""Prepare reproducible Android PRoot native libraries for the APK.
 
 Source: Termux official packages, PRoot 5.1.107.102 (2026-11-01).
-Three exact package hashes prevent silently substituting a rolling package.
-Only generated Android jniLibs are modified; the user's Ubuntu is never touched.
+Exact package hashes prevent silently substituting a rolling package.
+Only generated jniLibs are modified; the user's Ubuntu is never touched.
+Supported ABIs mirror the app's abiFilters: arm64-v8a and x86_64.
 """
 from __future__ import annotations
 
@@ -21,11 +22,6 @@ import tempfile
 import urllib.request
 
 VERSION = "5.1.107.102"
-PACKAGES = {
-    "proot": ("p/proot/proot_5.1.107.102_aarch64.deb", "10a394b585c2fc2b2c8502544f4e5f1be581dc8bfff79e8ba62f16207423e030"),
-    "libtalloc": ("libt/libtalloc/libtalloc_2.5.0_aarch64.deb", "556591f43bb773ad8777e1a29522640866a55f95dab71914418b94a8c58ad5a7"),
-    "libandroid-shmem": ("liba/libandroid-shmem/libandroid-shmem_0.7_aarch64.deb", "0da3a24d558b93c92bcf8d611e0826a99ff96e396b148e6cdf33b47c47c57ff6"),
-}
 MIRRORS = (
     "https://packages-cf.termux.dev/apt/termux-main/pool/main",
     "https://termux.librehat.com/apt/termux-main/pool/main",
@@ -39,6 +35,28 @@ NATIVE = {
 GUEST_PREFIX = "data/data/com.termux/files/usr/"
 MAX_PACKAGE_BYTES = 10 * 1024 * 1024
 
+# e_machine values parsed from the ELF header; a wrong ABI must stop the build.
+ARCHES = {
+    "arm64-v8a": {
+        "machine": 183,
+        "label": "ARM64",
+        "packages": {
+            "proot": ("p/proot/proot_5.1.107.102_aarch64.deb", "10a394b585c2fc2b2c8502544f4e5f1be581dc8bfff79e8ba62f16207423e030"),
+            "libtalloc": ("libt/libtalloc/libtalloc_2.5.0_aarch64.deb", "556591f43bb773ad8777e1a29522640866a55f95dab71914418b94a8c58ad5a7"),
+            "libandroid-shmem": ("liba/libandroid-shmem/libandroid-shmem_0.7_aarch64.deb", "0da3a24d558b93c92bcf8d611e0826a99ff96e396b148e6cdf33b47c47c57ff6"),
+        },
+    },
+    "x86_64": {
+        "machine": 62,
+        "label": "x86_64",
+        "packages": {
+            "proot": ("p/proot/proot_5.1.107.102_x86_64.deb", "2497064226c15971be8131c7facead94a06c225347796326a383c832dca57758"),
+            "libtalloc": ("libt/libtalloc/libtalloc_2.5.0_x86_64.deb", "b8c6d95f20075dc1f9ec6573575b2444e8d526e48e0d8d6d5cf4e071e6e06530"),
+            "libandroid-shmem": ("liba/libandroid-shmem/libandroid-shmem_0.7_x86_64.deb", "ffa9e4c87467b158b148d0ff92dda796aa038276c2075af3269cdcdb06f25797"),
+        },
+    },
+}
+
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -48,11 +66,19 @@ def is_valid_package(data: bytes, expected: str) -> bool:
     return 0 < len(data) <= MAX_PACKAGE_BYTES and sha256(data) == expected
 
 
-def download_packages(cache: Path) -> dict[str, bytes]:
+def package_manifest(abi: str) -> dict:
+    return {
+        name: {"name": Path(part).name, "sha256": digest}
+        for name, (part, digest) in ARCHES[abi]["packages"].items()
+    }
+
+
+def download_packages(abi: str, cache: Path) -> dict[str, bytes]:
+    packages = ARCHES[abi]["packages"]
     cache.mkdir(parents=True, exist_ok=True)
     downloaded = {}
-    for name, (path, expected) in PACKAGES.items():
-        dest = cache / Path(path).name
+    for name, (path, expected) in packages.items():
+        dest = cache / f"{abi}-{Path(path).name}"
         if dest.is_file() and is_valid_package(dest.read_bytes(), expected):
             downloaded[name] = dest.read_bytes()
             print(f"Verified cached {dest.name}: {expected}")
@@ -115,11 +141,11 @@ def read_member(deb: bytes, suffix: str) -> bytes:
         return fileobj.read()
 
 
-def check_aarch64_elf(contents: bytes, label: str) -> None:
+def check_elf(contents: bytes, label: str, machine: int, abi: str) -> None:
     if (len(contents) < 64 or contents[:4] != b"\x7fELF" or
             contents[4] != 2 or contents[5] != 1 or
-            struct.unpack_from("<H", contents, 18)[0] != 183):
-        raise ValueError(f"{label} is not Android ARM64 ELF")
+            struct.unpack_from("<H", contents, 18)[0] != machine):
+        raise ValueError(f"{label} is not an Android {ARCHES[abi]['label']} ELF")
 
 
 def run_patchelf(*args: str, exe: str = "patchelf") -> str:
@@ -129,8 +155,32 @@ def run_patchelf(*args: str, exe: str = "patchelf") -> str:
     return result.stdout.strip()
 
 
-def prepare(output: Path, cache: Path, patchelf: str = "patchelf") -> dict:
-    downloaded = download_packages(cache)
+def verify_output(output: Path, abi: str) -> bool:
+    """Re-verify a generated artifact; never silently use legacy binaries."""
+    manifest_path = output / "proot-build.json"
+    if not (output.is_dir() and manifest_path.is_file()) or output.is_symlink():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text())
+        return (
+            manifest.get("proot_version") == VERSION
+            and manifest.get("abi") == abi
+            and manifest.get("packages") == package_manifest(abi)
+            and set(manifest["files"]) == {out for _, out in NATIVE.values()}
+            and all(
+                (output / filename).is_file()
+                and not (output / filename).is_symlink()
+                and sha256((output / filename).read_bytes()) == digest
+                for filename, digest in manifest["files"].items()
+            )
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def prepare(abi: str, output: Path, cache: Path, patchelf: str = "patchelf") -> dict:
+    arch = ARCHES[abi]
+    downloaded = download_packages(abi, cache)
     names = {"proot": "proot", "loader": "proot", "talloc": "libtalloc", "shmem": "libandroid-shmem"}
     parent = output.parent
     parent.mkdir(parents=True, exist_ok=True)
@@ -138,7 +188,7 @@ def prepare(output: Path, cache: Path, patchelf: str = "patchelf") -> dict:
         staging = Path(temp)
         for label, (source_member, destination) in NATIVE.items():
             contents = read_member(downloaded[names[label]], source_member)
-            check_aarch64_elf(contents, label)
+            check_elf(contents, label, arch["machine"], abi)
             path = staging / destination
             path.write_bytes(contents)
             path.chmod(0o755)
@@ -161,8 +211,8 @@ def prepare(output: Path, cache: Path, patchelf: str = "patchelf") -> dict:
         if "libandroid-shmem.so" not in needed:
             raise ValueError("PRoot lacks required Android shared-memory dependency")
         info = {
-            "source": "official Termux packages", "proot_version": VERSION,
-            "packages": {name: {"name": Path(part).name, "sha256": digest} for name, (part, digest) in PACKAGES.items()},
+            "source": "official Termux packages", "proot_version": VERSION, "abi": abi,
+            "packages": package_manifest(abi),
             "files": {path.name: sha256(path.read_bytes()) for path in sorted(staging.glob("*.so"))},
             "needed": needed,
         }
@@ -177,38 +227,33 @@ def prepare(output: Path, cache: Path, patchelf: str = "patchelf") -> dict:
         output.mkdir(parents=True)
         for path in staging.iterdir():
             shutil.copy2(path, output / path.name)
-        print("Prepared PRoot", VERSION, "for ARM64:", output)
+        print(f"Prepared PRoot {VERSION} for {arch['label']}: {output}")
         return info
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("app/build/generated/proot-libs/arm64-v8a"))
+    parser.add_argument("--abi", choices=[*ARCHES, "all"], default="all")
+    parser.add_argument("--output-root", type=Path, default=Path("app/build/generated/proot-libs"))
+    parser.add_argument("--output", type=Path, default=None,
+                        help="single-ABI output directory (overrides --output-root/<abi>)")
     parser.add_argument("--cache", type=Path, default=Path("app/build/proot-downloads"))
     parser.add_argument("--patchelf", default="patchelf")
     args = parser.parse_args()
-    # Reverify a generated artifact; do not silently use legacy binaries.
-    manifest_path = args.output / "proot-build.json"
-    if args.output.is_dir() and manifest_path.is_file() and not args.output.is_symlink():
+    abis = list(ARCHES) if args.abi == "all" else [args.abi]
+    if args.output is not None and len(abis) != 1:
+        parser.error("--output requires a single --abi")
+    targets = {abi: (args.output or (args.output_root / abi)) for abi in abis}
+    for abi, output in targets.items():
+        if verify_output(output, abi):
+            print(f"Verified existing PRoot {VERSION} for {abi}")
+            continue
         try:
-            manifest = json.loads(manifest_path.read_text())
-            if (manifest.get("proot_version") == VERSION
-                and manifest.get("packages") == {name: {"name": Path(part).name, "sha256": digest} for name, (part, digest) in PACKAGES.items()}
-                and all((args.output / filename).is_file()
-                        and not (args.output / filename).is_symlink()
-                        and sha256((args.output / filename).read_bytes()) == digest
-                        for filename, digest in manifest["files"].items())
-                and set(manifest["files"]) == {out for _, out in NATIVE.values()}):
-                print("Verified existing PRoot", VERSION, "native libraries")
-                return 0
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
-    try:
-        prepare(args.output, args.cache, patchelf=args.patchelf)
-        return 0
-    except Exception as exc:
-        print(f"PRoot preparation failed, APK build must STOP: {exc}", file=sys.stderr)
-        return 1
+            prepare(abi, output, args.cache, patchelf=args.patchelf)
+        except Exception as exc:
+            print(f"PRoot preparation failed, APK build must STOP: {exc}", file=sys.stderr)
+            return 1
+    return 0
 
 
 if __name__ == "__main__":

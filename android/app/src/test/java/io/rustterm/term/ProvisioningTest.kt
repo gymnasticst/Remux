@@ -20,12 +20,52 @@ class ProvisioningTest {
     }
 
     @Test
-    fun nodeComesFromTheOfficialCheckedArm64Archive() {
+    fun nodeComesFromTheOfficialCheckedArchiveForEachArch() {
         val script = Provisioning.script(ubuntu)
         assertTrue(script.contains("https://nodejs.org/dist/latest-v24.x"))
         assertTrue(script.contains("sha256sum -c"))
-        assertTrue(script.contains("linux-arm64"))
+        assertTrue(script.contains("linux-\${arch}"))
         assertTrue(script.contains("-ge 24"))
+        assertEquals("node-v24.11.0-linux-arm64.tar.xz", selectedNodeArchive(script, "aarch64"))
+        assertEquals("node-v24.11.0-linux-x64.tar.xz", selectedNodeArchive(script, "x86_64"))
+    }
+
+    /** Runs the arch mapping and the SHASUMS lookup from the generated script against a fixture list. */
+    private fun selectedNodeArchive(script: String, machine: String): String {
+        val archLine = script.lines().firstOrNull { it.trimStart().startsWith("arch=") }
+            ?: throw AssertionError("arch lookup missing from the generated script")
+        val nameLine = script.lines().firstOrNull { it.trimStart().startsWith("name=") }
+            ?: throw AssertionError("SHASUMS lookup missing from the generated script")
+        val dir = File.createTempFile("rustterm-shasums", "").apply { delete(); mkdirs() }
+        try {
+            File(dir, "SHASUMS256.txt").writeText(
+                """
+                aaaa  node-v24.11.0-linux-armv7l.tar.xz
+                bbbb  node-v24.11.0-linux-arm64.tar.xz
+                cccc  node-v24.11.0-linux-x64.tar.xz
+                dddd  node-v24.11.0-linux-x64.msi
+                """.trimIndent() + "\n"
+            )
+            val harness = File(dir, "pick.sh")
+            harness.writeText(
+                """
+                set -eu
+                MACHINE=${'$'}1
+                uname() { printf '%s\n' "${'$'}MACHINE"; }
+                tmp=${dir.absolutePath}
+                ${archLine.trim()}
+                ${nameLine.trim()}
+                printf '%s\n' "${'$'}name"
+                """.trimIndent() + "\n"
+            )
+            val process = ProcessBuilder("bash", harness.absolutePath, machine)
+                .redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            assertEquals(output, 0, process.waitFor())
+            return output.trim()
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test

@@ -28,6 +28,10 @@ class TerminalSession private constructor(
     /** Name chosen by the user (tab menu → Rename). */
     var customTitle: String? = null
 
+    /** OSC 133;D arrived: (exit code, whole seconds) — called on the reader thread. */
+    @Volatile var onCommandFinished: ((Int, Long) -> Unit)? = null
+    private var commandStartedAt = 0L
+
     val startedAt: Long = SystemClock.elapsedRealtime()
 
     /** What the tab shows. */
@@ -89,6 +93,14 @@ class TerminalSession private constructor(
             val kind = rec[0]
             val payload = if (sep >= 0) rec.substring(sep + 1) else ""
             if (kind == 'T') title = payload.ifEmpty { defaultTitle }
+            if (kind == 'P' && payload.startsWith("C")) commandStartedAt = android.os.SystemClock.elapsedRealtime()
+            if (kind == 'F') {
+                val started = commandStartedAt
+                commandStartedAt = 0L
+                val code = payload.trim().toIntOrNull() ?: 0
+                val seconds = if (started > 0) (android.os.SystemClock.elapsedRealtime() - started) / 1000 else 0L
+                onCommandFinished?.invoke(code, seconds)
+            }
             onEvent?.invoke(kind, payload)
         }
     }
@@ -122,6 +134,16 @@ class TerminalSession private constructor(
     fun scrollToBottom() {
         if (!closed) Native.nativeScrollBottom(handle)
     }
+
+    /** Case-insensitive search over scrollback and the visible grid. */
+    fun search(query: String): List<SearchHit> =
+        if (closed || query.isBlank()) emptyList() else ScrollbackSearch.parse(Native.nativeSearch(handle, query))
+
+    /** Scrolls the absolute line to the top of the viewport; returns its row or -1. */
+    fun scrollToLine(line: Int): Int = if (closed) -1 else Native.nativeScrollTo(handle, line)
+
+    /** Lines kept in scrollback; a hit at `line` sits at viewport offset `len - line`. */
+    fun scrollbackLength(): Int = if (closed) 0 else Native.nativeScrollbackLen(handle)
     fun syncActive(): Boolean = !closed && Native.nativeSyncActive(handle)
     fun clusterText(idx: Int): String = if (closed) "" else Native.nativeCluster(handle, idx)
     fun linkUri(id: Int): String = if (closed) "" else Native.nativeLink(handle, id)

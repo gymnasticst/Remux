@@ -12,7 +12,8 @@ class ProvisionRules(
 
 /**
  * Installs the base development environment (git, curl, Python, a compiler toolchain)
- * and Node.js 24+ inside the guest from the official linux-arm64 archive.
+ * and Node.js 24+ inside the guest from the official linux-<arch> archive
+ * (arm64 for aarch64 guests, x64 for x86_64 guests).
  *
  * The script is placed in the root file system during installation and executed on the
  * first interactive launch, so an interrupted run continues where it stopped: the marker
@@ -103,14 +104,19 @@ major=${D}(node_major || true)
 if [ -n "${D}{major:-}" ] && [ "${D}major" -ge 24 ] 2>/dev/null; then
   log "Node.js ${D}(node -v) is already installed."
 else
-  log "Installing Node.js 24 (~30 MB, official linux-arm64 build)"
+  arch=${D}(uname -m | sed -e 's/^aarch64$/arm64/' -e 's/^x86_64$/x64/')
+  case "${D}arch" in
+    arm64|x64) ;;
+    *) log "ERROR: unsupported architecture ${D}(uname -m) for Node.js"; exit 1 ;;
+  esac
+  log "Installing Node.js 24 (~30 MB, official linux-${D}arch build)"
   tmp=${D}(mktemp -d)
   trap 'rm -rf "${D}tmp"' EXIT
   base=https://nodejs.org/dist/latest-v24.x
   curl -fsSL "${D}base/SHASUMS256.txt" -o "${D}tmp/SHASUMS256.txt" || { log "ERROR: cannot download Node.js checksums"; exit 1; }
-  name=${D}(awk '{print ${D}2}' "${D}tmp/SHASUMS256.txt" | grep -E '^node-v24\.[0-9.]+-linux-arm64\.tar\.xz$' | head -n 1)
+  name=${D}(awk '{print ${D}2}' "${D}tmp/SHASUMS256.txt" | grep -E "^node-v24\.[0-9.]+-linux-${D}{arch}\.tar\.xz${D}" | head -n 1)
   if [ -z "${D}name" ]; then
-    log "ERROR: no linux-arm64 Node.js 24 build listed in SHASUMS256.txt"
+    log "ERROR: no linux-${D}{arch} Node.js 24 build listed in SHASUMS256.txt"
     exit 1
   fi
   ( cd "${D}tmp" && awk -v n="${D}name" '${D}2 == n' SHASUMS256.txt > SHA256.local && curl -fsSLO "${D}base/${D}name" && sha256sum -c SHA256.local ) >>"${D}LOG" 2>&1 || { log "ERROR: Node.js download failed checksum verification; see ${D}LOG"; exit 1; }
@@ -144,4 +150,20 @@ log "Base environment ready."
 [ -x /usr/local/bin/rustterm-base-provision ] || return 0
 /usr/local/bin/rustterm-base-provision
 """
+
+    /** Kept current on every launch so guests installed by older builds get prompt marks too. */
+    const val MARKS_FILE = "etc/profile.d/00-rustterm-marks.sh"
+
+    /** Bash prompt marks: `C` before a command runs, `D;<status>` plus `A` when it ends. */
+    const val MARKS = "# OSC 133: RustTerm times commands and notifies about long ones.\n" +
+        "if [ -n \"${D}{BASH_VERSION-}\" ]; then\n" +
+        "  PS0='${D}(printf \"\\033]133;C\\007\")'\n" +
+        "  PROMPT_COMMAND='__rt_status=${D}?; printf \"\\033]133;D;%s\\007\" \"${D}__rt_status\"; printf \"\\033]133;A\\007\";'\"${D}{PROMPT_COMMAND-}\"\n" +
+        "fi\n"
+
+    fun ensureMarks(root: File, fs: FsOps) {
+        val file = File(root, MARKS_FILE)
+        if (file.isFile && runCatching { file.readText() }.getOrNull() == MARKS) return
+        RootWriter(root, fs).write(MARKS_FILE, MARKS, 0x1A4)
+    }
 }

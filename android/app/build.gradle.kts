@@ -7,14 +7,19 @@ android {
     namespace = "io.rustterm.terminal"
     compileSdk = 35
 
+    // VERSION at the repository root is the single source of the release version.
+    val appVersion = rootProject.file("../VERSION").readText().trim()
+    val versionParts = appVersion.split(".").map { it.toInt() }
+
     defaultConfig {
         applicationId = "io.rustterm.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.5.6"
+        // 0.5.7 -> 507: monotonic as long as releases only go up.
+        versionCode = versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]
+        versionName = appVersion
         buildConfigField("boolean", "RUSTTERM_FULL_BUNDLE", "false")
-        ndk { abiFilters += listOf("arm64-v8a") }
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     // A fixed debug key so every CI build can be installed over the previous one.
@@ -38,7 +43,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // Bundle only the version-pinned, generated Termux Android ARM64 PRoot runtime.
+    // Bundle only the version-pinned, generated Termux Android PRoot runtime (arm64 + x86_64).
     sourceSets["main"].jniLibs.srcDirs("src/main/jniLibs", "build/generated/proot-libs")
     packaging {
         jniLibs {
@@ -55,12 +60,13 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-// Builds crates/term-core (Rust) into src/main/jniLibs/arm64-v8a/libterm_core.so.
-// Requires: rustup target add aarch64-linux-android, cargo install cargo-ndk, ANDROID_NDK_HOME set.
+// Builds crates/term-core (Rust) into src/main/jniLibs/<abi>/libterm_core.so.
+// Requires: rustup target add aarch64-linux-android x86_64-linux-android,
+// cargo install cargo-ndk, ANDROID_NDK_HOME set.
 val cargoBuild = tasks.register<Exec>("cargoBuild") {
     workingDir = file("../../crates/term-core")
     commandLine(
-        "cargo", "ndk", "-t", "arm64-v8a", "--platform", "26",
+        "cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64", "--platform", "26",
         "-o", file("src/main/jniLibs").absolutePath,
         "build", "--release", "--features", "jni-api"
     )
@@ -71,7 +77,8 @@ val prepareProot = tasks.register<Exec>("prepareAndroidProot") {
     workingDir = rootProject.projectDir
     commandLine(
         "python3", "tools/prepare_android_proot.py",
-        "--output", file("build/generated/proot-libs/arm64-v8a").absolutePath,
+        "--abi", "all",
+        "--output-root", file("build/generated/proot-libs").absolutePath,
         "--cache", file("build/proot-downloads").absolutePath,
     )
 }
