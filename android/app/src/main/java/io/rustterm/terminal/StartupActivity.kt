@@ -3,6 +3,7 @@ package io.rustterm.terminal
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -19,6 +20,9 @@ import android.widget.TextView
  * This screen uses only platform views, no theme fonts, native libraries or PTYs.
  */
 class StartupActivity : Activity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(UiLocale.wrap(newBase))
+    }
     companion object {
         private const val STORAGE_ONBOARDING = "remux-first-run-storage"
         private const val STORAGE_DECIDED = "storage-choice-made"

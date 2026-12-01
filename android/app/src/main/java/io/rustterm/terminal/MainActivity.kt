@@ -50,6 +50,9 @@ import java.io.File
  * destroyed, resized (DeX free-form window) or re-created without touching them.
  */
 class MainActivity : Activity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(UiLocale.wrap(newBase))
+    }
     private fun tr(s: String): String = L10n.t(this, s)
     private val stickyCtrlKey = "remux-sticky-ctrl"
     private val stickyAltKey = "remux-sticky-alt"
@@ -82,6 +85,7 @@ class MainActivity : Activity() {
 
     private var seenVersion = 0
     private var seenThemeKey = ""
+    private var seenRussian = false
     private var storagePending = false
     private var storageDialogShowing = false
     private var pendingBackupExportName: String? = null
@@ -133,6 +137,7 @@ class MainActivity : Activity() {
         Ui.styleWindow(this)
         seenVersion = Prefs.version(this)
         seenThemeKey = Prefs.themeKey(this)
+        seenRussian = L10n.russian(this)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         applyKeepScreenOn()
 
@@ -309,6 +314,13 @@ class MainActivity : Activity() {
                 return
             }
             seenVersion = v
+            if (L10n.russian(this) != seenRussian) {
+                // The language is baked into the inflated views and this Activity's
+                // resources; only a recreation picks it up.
+                seenRussian = L10n.russian(this)
+                recreate()
+                return
+            }
             applyKeepScreenOn()
             term.applySettings()
             rebuildKeysPanel()
@@ -429,10 +441,10 @@ class MainActivity : Activity() {
     private fun showMenu(anchor: View) {
         val popup = PopupMenu(this, anchor, Gravity.END)
         val m = popup.menu
-        if (!Distro.isInstalled(this)) m.add(0, 2, 30, "Set up Linux…")
-        m.add(0, 3, 31, "New Android shell tab")
+        if (!Distro.isInstalled(this)) m.add(0, 2, 30, tr("Set up Linux…"))
+        m.add(0, 3, 31, tr("New Android shell tab"))
         m.add(0, 4, 32, tr("Close tab"))
-        if (!StorageSetup.hasAccess(this) || !StorageSetup.isSetUp(this)) m.add(0, 5, 33, "Set up storage access…")
+        if (!StorageSetup.hasAccess(this) || !StorageSetup.isSetUp(this)) m.add(0, 5, 33, tr("Set up storage access…"))
         m.add(0, 6, 34, tr("Settings"))
         m.add(0, 7, 35, tr("Exit and stop shells"))
         m.add(0, 8, 29, tr("Find in scrollback…"))

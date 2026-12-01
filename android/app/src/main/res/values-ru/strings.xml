@@ -187,4 +187,22 @@
     <string name="s_choose">выбрать</string>
     <string name="s_stable_base_for_servers_and_everyday_work">Стабильная база для серверов и повседневной работы.</string>
     <string name="s_recommended">рекомендуется</string>
+    <string name="s_ansi_colors_colored_shell_prompts_and_compatible_programs">ANSI-цвета, цветные подсказки shell и совместимые программы</string>
+    <string name="s_color_output">Цветной вывод</string>
+    <string name="s_compact_install_progress">Компактный прогресс установки</string>
+    <string name="s_deletes_the_selected_linux_installation">Удаляет выбранный дистрибутив Linux</string>
+    <string name="s_everything_inside">Всё внутри</string>
+    <string name="s_new_android_shell_tab">Новая вкладка Android shell</string>
+    <string name="s_re_downloads_the_selected_linux_deletes_its_packages_and_home">Заново скачивает выбранный Linux (удаляет его пакеты и home)</string>
+    <string name="s_reinstall">Переустановить</string>
+    <string name="s_remove">Удалить</string>
+    <string name="s_set_up_linux">Настроить Linux…</string>
+    <string name="s_set_up_storage_access">Настроить доступ к хранилищу…</string>
+    <string name="s_stage_component_real_percentages_full_output_in_the_log">Этап, компонент, реальные проценты; полный вывод в журнале</string>
+    <string name="s_static_text_in_the_interactive_shell_no_image">Статический текст в интерактивной оболочке; без изображения</string>
+    <string name="s_text_greeting">Текстовое приветствие</string>
+    <string name="s_this_will_delete_the_selected_linux_installation_and_its_home_directory">Выбранный дистрибутив Linux и его домашний каталог будут удалены.</string>
+    <string name="s_keys">клавиш</string>
+    <string name="s_rows">строки</string>
+    <string name="s_will_be_deleted">будет удалено.</string>
 </resources>

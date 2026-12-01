@@ -2,6 +2,7 @@ package io.rustterm.terminal
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -30,6 +31,9 @@ import java.util.Locale
 
 /** Appearance, text, cursor, keyboard/mouse and terminal settings. Changes apply immediately. */
 class SettingsActivity : Activity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(UiLocale.wrap(newBase))
+    }
     private fun tr(s: String): String = L10n.t(this, s)
 
 
@@ -262,9 +266,9 @@ class SettingsActivity : Activity() {
         actionRow(look, tr("Customize colors"), if (customActive) tr("Custom colors are applied on top of the preset") else tr("Background, cursor, accent, selection and 16 ANSI colors")) { showColorDialog() }
 
         switchRow(look, tr("Terminal animations"), tr("Smooth tab changes without slowing command output; follows Android animation settings"), Prefs.animations(this)) { Prefs.setAnimations(this, it) }
-        switchRow(look, "Текстовое приветствие", "Статический текст в интерактивной оболочке; без изображения", Prefs.terminalGreeting(this)) { Prefs.setTerminalGreeting(this, it) }
-        switchRow(look, "Цветной вывод", "ANSI-цвета, цветные подсказки shell и совместимые программы", Prefs.colorfulOutput(this)) { Prefs.setColorfulOutput(this, it) }
-        switchRow(look, "Компактный прогресс установки", "Этап, компонент, реальные проценты; полный вывод в журнале", Prefs.compactProgress(this)) { Prefs.setCompactProgress(this, it) }
+        switchRow(look, tr("Text greeting"), tr("Static text in the interactive shell; no image"), Prefs.terminalGreeting(this)) { Prefs.setTerminalGreeting(this, it) }
+        switchRow(look, tr("Color output"), tr("ANSI colors, colored shell prompts and compatible programs"), Prefs.colorfulOutput(this)) { Prefs.setColorfulOutput(this, it) }
+        switchRow(look, tr("Compact install progress"), tr("Stage, component, real percentages; full output in the log"), Prefs.compactProgress(this)) { Prefs.setCompactProgress(this, it) }
 
         // Text
         sectionTitle(tr("Text"))
@@ -316,7 +320,8 @@ class SettingsActivity : Activity() {
         switchRow(kb, tr("Haptic feedback on keys"), null, Prefs.haptics(this)) { Prefs.setHaptics(this, it) }
         choiceRow(kb, tr("Extra keys bar"), tr("Auto hides it with a hardware keyboard and in DeX"), listOf(tr("Auto"), tr("Always show"), tr("Never show")), Prefs.keysMode(this)) { Prefs.setKeysMode(this, it) }
         val rows = KeyLayout.parse(Prefs.keysLayout(this))
-        actionRow(kb, tr("Extra keys layout"), "${rows.size} rows, ${rows.sumOf { it.size }} keys") { showKeysDialog() }
+        actionRow(kb, tr("Extra keys layout"), "${rows.size} ${tr("rows")}, ${rows.sumOf { it.size }} ${tr("keys")}") { showKeysDialog() }
+
 
         // Linux and storage
         sectionTitle(tr("Linux and storage"))
@@ -328,13 +333,13 @@ class SettingsActivity : Activity() {
                 tr("Installed. Opens automatically in Remux.")) {
                 finishWith("select", def.id)
             }
-            actionRow(linux, "Reinstall ${def.title}", "Re-downloads the selected Linux (deletes its packages and home)") {
-                confirm("Reinstall ${def.title}?", "This will delete the selected Linux installation and its home directory.", "Reinstall") {
+            actionRow(linux, tr("Reinstall") + " ${def.title}", tr("Re-downloads the selected Linux (deletes its packages and home)")) {
+                confirm(tr("Reinstall") + " ${def.title}?", tr("This will delete the selected Linux installation and its home directory."), tr("Reinstall")) {
                     finishWith("reinstall", def.id)
                 }
             }
-            actionRow(linux, "Remove ${def.title}", "Deletes the selected Linux installation") {
-                confirm("Remove ${def.title}?", "Everything inside ${def.title} will be deleted.", "Remove") {
+            actionRow(linux, tr("Remove") + " ${def.title}", tr("Deletes the selected Linux installation")) {
+                confirm(tr("Remove") + " ${def.title}?", tr("Everything inside") + " ${def.title} " + tr("will be deleted."), tr("Remove")) {
                     finishWith("remove", def.id)
                 }
             }
@@ -357,7 +362,7 @@ class SettingsActivity : Activity() {
         val term = card()
         choiceRow(term, tr("Bell"), null, listOf(tr("Nothing"), tr("Vibrate"), tr("Flash the screen")), Prefs.bell(this)) { Prefs.setBell(this, it) }
         val sizes = listOf(2, 8, 32, 64)
-        choiceRow(term, tr("Scrollback"), tr("Applies to new tabs"), sizes.map { "$it MB" }, sizes.indexOf(Prefs.scrollbackMb(this)).coerceAtLeast(1)) { Prefs.setScrollbackMb(this, sizes[it]) }
+        choiceRow(term, tr("Scrollback"), tr("Applies to new tabs"), sizes.map { "$it MB" }, sizes.indexOf(Prefs.scrollbackMb(this)).coerceAtLeast(0)) { Prefs.setScrollbackMb(this, sizes[it]) }
         switchRow(term, tr("Keep screen on"), null, Prefs.keepScreenOn(this)) { Prefs.setKeepScreenOn(this, it) }
         switchRow(term, tr("Compatibility mode"), tr("Disables PRoot seccomp acceleration. Try only if Linux fails to start; may break APT on some devices. Applies to new tabs."), Prefs.noSeccomp(this)) { Prefs.setNoSeccomp(this, it) }
 

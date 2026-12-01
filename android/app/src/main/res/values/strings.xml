@@ -187,4 +187,22 @@
     <string name="s_choose">choose</string>
     <string name="s_stable_base_for_servers_and_everyday_work">Stable base for servers and everyday work.</string>
     <string name="s_recommended">recommended</string>
+    <string name="s_ansi_colors_colored_shell_prompts_and_compatible_programs">ANSI colors, colored shell prompts and compatible programs</string>
+    <string name="s_color_output">Color output</string>
+    <string name="s_compact_install_progress">Compact install progress</string>
+    <string name="s_deletes_the_selected_linux_installation">Deletes the selected Linux installation</string>
+    <string name="s_everything_inside">Everything inside</string>
+    <string name="s_new_android_shell_tab">New Android shell tab</string>
+    <string name="s_re_downloads_the_selected_linux_deletes_its_packages_and_home">Re-downloads the selected Linux (deletes its packages and home)</string>
+    <string name="s_reinstall">Reinstall</string>
+    <string name="s_remove">Remove</string>
+    <string name="s_set_up_linux">Set up Linux…</string>
+    <string name="s_set_up_storage_access">Set up storage access…</string>
+    <string name="s_stage_component_real_percentages_full_output_in_the_log">Stage, component, real percentages; full output in the log</string>
+    <string name="s_static_text_in_the_interactive_shell_no_image">Static text in the interactive shell; no image</string>
+    <string name="s_text_greeting">Text greeting</string>
+    <string name="s_this_will_delete_the_selected_linux_installation_and_its_home_directory">This will delete the selected Linux installation and its home directory.</string>
+    <string name="s_keys">keys</string>
+    <string name="s_rows">rows</string>
+    <string name="s_will_be_deleted">will be deleted.</string>
 </resources>

@@ -12,6 +12,10 @@ import kotlin.system.exitProcess
 
 /** Preserves the last fatal JVM exception locally, for diagnosis after an unexpected exit. */
 class RemuxApp : Application() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(UiLocale.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         migrateLegacyPreferences(this)
