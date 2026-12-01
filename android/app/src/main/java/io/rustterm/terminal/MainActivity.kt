@@ -301,6 +301,10 @@ class MainActivity : Activity() {
         val v = Prefs.version(this)
         if (v != seenVersion) {
             if (Prefs.themeKey(this) != seenThemeKey) {
+                // recreate() can be dropped when it fires in onResume during the return
+                // transition from SettingsActivity, leaving the terminal on the old palette.
+                term.applySettings()
+                seenThemeKey = Prefs.themeKey(this)
                 recreate()
                 return
             }
