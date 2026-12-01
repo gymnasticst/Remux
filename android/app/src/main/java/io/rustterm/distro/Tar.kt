@@ -92,7 +92,13 @@ object TarExtractor {
                     continue
                 }
                 name = stripped
-                if (link.isNotEmpty()) link = under(link) ?: ""
+                if (link.isNotEmpty()) {
+                    // Only links that point into the wrapping directory are rewritten; relative targets
+                    // such as "usr/bin" and absolute ones such as "/proc/mounts" keep their original form.
+                    val absolute = link.startsWith("/")
+                    val probe = if (absolute) link.trimStart('/') else link
+                    under(probe)?.let { link = if (absolute) "/$it" else it }
+                }
             }
 
             val rel = cleanPath(name)
