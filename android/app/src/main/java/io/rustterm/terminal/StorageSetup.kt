@@ -25,7 +25,7 @@ object StorageSetup {
     const val COMMAND = "setup-storage"
 
     private const val SCRIPT = """#!/bin/sh
-# Ask RustTerm to set up access to shared storage (same idea as termux-setup-storage).
+# Ask Remux to set up access to shared storage (same idea as termux-setup-storage).
 # Creates ~/storage with shared, downloads, dcim, pictures, music, movies, documents and external-N links.
 if [ ! -t 1 ]; then
   echo "setup-storage must be run in a terminal" >&2
@@ -34,7 +34,7 @@ fi
 mkdir -p "${'$'}HOME/storage" 2>/dev/null
 rm -f "${'$'}HOME/storage/.ready"
 printf '\033]7701;setup-storage\007'
-echo "RustTerm: confirm the dialog, then allow access to all files for RustTerm."
+echo "Remux: confirm the dialog, then allow access to all files for Remux."
 i=0
 while [ ${'$'}i -lt 120 ]; do
   if [ -e "${'$'}HOME/storage/.ready" ]; then

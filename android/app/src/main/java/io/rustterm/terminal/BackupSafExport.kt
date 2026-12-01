@@ -8,11 +8,11 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 import org.json.JSONObject
 
-/** User-triggered Android SAF export of a verified RustTerm backup and its checksum manifest.
+/** User-triggered Android SAF export of a verified Remux backup and its checksum manifest.
  * No routine cleanup, no implicit migration, no user-provided filesystem path is trusted.
  */
 object BackupSafExport {
-    private val archiveName = Regex("rustterm-(full|selective)-[0-9]{8}T[0-9]{6}-[0-9a-f]{8}\\.tar\\.gz(\\.gpg)?")
+    private val archiveName = Regex("(rustterm|remux)-(full|selective)-[0-9]{8}T[0-9]{6}-[0-9a-f]{8}\\.tar\\.gz(\\.gpg)?")
 
     fun validName(name: String): Boolean = name.length <= 110 && archiveName.matches(name)
 

@@ -103,11 +103,11 @@ object Ubuntu {
         val w = RootWriter(root, fs)
         w.write("etc/resolv.conf", "nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
         w.write("etc/hosts", "127.0.0.1 localhost localhost.localdomain\n::1 localhost ip6-localhost\n")
-        w.write("etc/hostname", "rustterm-ubuntu\n")
-        w.write("etc/apt/apt.conf.d/99rustterm-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
-        w.write("etc/apt/apt.conf.d/99rustterm-output", "Dpkg::Use-Pty \"0\";\n")
+        w.write("etc/hostname", "remux-ubuntu\n")
+        w.write("etc/apt/apt.conf.d/99remux-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
+        w.write("etc/apt/apt.conf.d/99remux-output", "Dpkg::Use-Pty \"0\";\n")
         w.write("etc/timezone", "Etc/UTC\n")
-        w.write("etc/dpkg/dpkg.cfg.d/99rustterm-unsafe-io", "force-unsafe-io\n")
+        w.write("etc/dpkg/dpkg.cfg.d/99remux-unsafe-io", "force-unsafe-io\n")
         w.write("usr/sbin/policy-rc.d", "#!/bin/sh\nexit 101\n", 0x1ED)
         w.dir(".", 0x1ED)
         w.dir("tmp", 0x3FF)
@@ -117,7 +117,7 @@ object Ubuntu {
         AptDiagnostics.ensure(root, fs)
         if (!File(root, "etc/apt/sources.list").isFile &&
             !File(root, "etc/apt/sources.list.d/ubuntu.sources").isFile) {
-            w.write("etc/apt/sources.list.d/rustterm-ubuntu.sources", """
+            w.write("etc/apt/sources.list.d/remux-ubuntu.sources", """
             Types: deb
             URIs: http://ports.ubuntu.com/ubuntu-ports
             Suites: noble noble-updates noble-backports
@@ -131,13 +131,13 @@ object Ubuntu {
             Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
         """.trimIndent() + "\n")
         }
-        w.write("etc/profile.d/rustterm-ubuntu.sh", """
+        w.write("etc/profile.d/remux-ubuntu.sh", """
             alias ll='ls -lah'
             export EDITOR=nano
-            if [ ! -e "${'$'}HOME/.rustterm-ubuntu-hint" ]; then
-              echo "Ubuntu 24.04 LTS in RustTerm. Base packages and Node.js 24 install automatically."
+            if [ ! -e "${'$'}HOME/.remux-ubuntu-hint" ]; then
+              echo "Ubuntu 24.04 LTS in Remux. Base packages and Node.js 24 install automatically."
               echo "Add more with: apt install <package>"
-              : > "${'$'}HOME/.rustterm-ubuntu-hint"
+              : > "${'$'}HOME/.remux-ubuntu-hint"
             fi
         """.trimIndent() + "\n", 0x1ED)
     }
@@ -160,11 +160,11 @@ object Debian {
         val w = RootWriter(root, fs)
         w.write("etc/resolv.conf", "nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
         w.write("etc/hosts", "127.0.0.1 localhost localhost.localdomain\n::1 localhost ip6-localhost\n")
-        w.write("etc/hostname", "rustterm-debian\n")
-        w.write("etc/apt/apt.conf.d/99rustterm-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
-        w.write("etc/apt/apt.conf.d/99rustterm-output", "Dpkg::Use-Pty \"0\";\n")
+        w.write("etc/hostname", "remux-debian\n")
+        w.write("etc/apt/apt.conf.d/99remux-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
+        w.write("etc/apt/apt.conf.d/99remux-output", "Dpkg::Use-Pty \"0\";\n")
         w.write("etc/timezone", "Etc/UTC\n")
-        w.write("etc/dpkg/dpkg.cfg.d/99rustterm-unsafe-io", "force-unsafe-io\n")
+        w.write("etc/dpkg/dpkg.cfg.d/99remux-unsafe-io", "force-unsafe-io\n")
         w.write("usr/sbin/policy-rc.d", "#!/bin/sh\nexit 101\n", 0x1ED)
         w.dir(".", 0x1ED)
         w.dir("tmp", 0x3FF)
@@ -174,19 +174,19 @@ object Debian {
         AptDiagnostics.ensure(root, fs)
         if (!File(root, "etc/apt/sources.list").isFile &&
             !File(root, "etc/apt/sources.list.d/debian.sources").isFile) {
-            w.write("etc/apt/sources.list.d/rustterm-debian.list", """
+            w.write("etc/apt/sources.list.d/remux-debian.list", """
             deb http://deb.debian.org/debian bookworm main contrib non-free-firmware
             deb http://deb.debian.org/debian bookworm-updates main contrib non-free-firmware
             deb http://security.debian.org/debian-security bookworm-security main contrib non-free-firmware
         """.trimIndent() + "\n")
         }
-        w.write("etc/profile.d/rustterm-debian.sh", """
+        w.write("etc/profile.d/remux-debian.sh", """
             alias ll='ls -lah'
             export EDITOR=nano
-            if [ ! -e "${'$'}HOME/.rustterm-debian-hint" ]; then
-              echo "Debian 12 (bookworm) in RustTerm. Base packages and Node.js 24 install automatically."
+            if [ ! -e "${'$'}HOME/.remux-debian-hint" ]; then
+              echo "Debian 12 (bookworm) in Remux. Base packages and Node.js 24 install automatically."
               echo "Add more with: apt install <package>"
-              : > "${'$'}HOME/.rustterm-debian-hint"
+              : > "${'$'}HOME/.remux-debian-hint"
             fi
         """.trimIndent() + "\n", 0x1ED)
     }
@@ -215,11 +215,11 @@ object Kali {
         val w = RootWriter(root, fs)
         w.write("etc/resolv.conf", "nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
         w.write("etc/hosts", "127.0.0.1 localhost localhost.localdomain\n::1 localhost ip6-localhost\n")
-        w.write("etc/hostname", "rustterm-kali\n")
-        w.write("etc/apt/apt.conf.d/99rustterm-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
-        w.write("etc/apt/apt.conf.d/99rustterm-output", "Dpkg::Use-Pty \"0\";\n")
+        w.write("etc/hostname", "remux-kali\n")
+        w.write("etc/apt/apt.conf.d/99remux-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
+        w.write("etc/apt/apt.conf.d/99remux-output", "Dpkg::Use-Pty \"0\";\n")
         w.write("etc/timezone", "Etc/UTC\n")
-        w.write("etc/dpkg/dpkg.cfg.d/99rustterm-unsafe-io", "force-unsafe-io\n")
+        w.write("etc/dpkg/dpkg.cfg.d/99remux-unsafe-io", "force-unsafe-io\n")
         w.write("usr/sbin/policy-rc.d", "#!/bin/sh\nexit 101\n", 0x1ED)
         w.dir(".", 0x1ED)
         w.dir("tmp", 0x3FF)
@@ -230,17 +230,17 @@ object Kali {
         // The NetHunter image already ships kali-rolling sources and its keyring.
         if (!File(root, "etc/apt/sources.list").isFile &&
             !File(root, "etc/apt/sources.list.d/kali.sources").isFile) {
-            w.write("etc/apt/sources.list.d/rustterm-kali.list", """
+            w.write("etc/apt/sources.list.d/remux-kali.list", """
             deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
         """.trimIndent() + "\n")
         }
-        w.write("etc/profile.d/rustterm-kali.sh", """
+        w.write("etc/profile.d/remux-kali.sh", """
             alias ll='ls -lah'
             export EDITOR=nano
-            if [ ! -e "${'$'}HOME/.rustterm-kali-hint" ]; then
-              echo "Kali rolling in RustTerm. Base packages and Node.js 24 install automatically."
+            if [ ! -e "${'$'}HOME/.remux-kali-hint" ]; then
+              echo "Kali rolling in Remux. Base packages and Node.js 24 install automatically."
               echo "Extra tools: apt install nmap sqlmap"
-              : > "${'$'}HOME/.rustterm-kali-hint"
+              : > "${'$'}HOME/.remux-kali-hint"
             fi
         """.trimIndent() + "\n", 0x1ED)
     }

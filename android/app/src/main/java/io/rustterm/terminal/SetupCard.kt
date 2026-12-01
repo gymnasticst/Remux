@@ -152,7 +152,7 @@ class SetupCard(context: Context) : FrameLayout(context) {
         body.text = when {
             !hasProot -> tr("This APK has no PRoot binary. Linux cannot run; the Android shell is available.")
             installed -> "Ubuntu ${def.release} уже установлена. Откройте терминал."
-            BuildConfig.RUSTTERM_FULL_BUNDLE ->
+            BuildConfig.REMUX_FULL_BUNDLE ->
                 "Полный образ Ubuntu ${def.release} ARM64 и 49 компонентов встроен в APK. " +
                     "После проверки SHA-256 образ распаковывается без сетевой установки пакетов. " +
                     "Для распаковки потребуется дополнительное свободное место. " +
@@ -176,7 +176,7 @@ class SetupCard(context: Context) : FrameLayout(context) {
         bar.visibility = View.VISIBLE
         status.text = when (p.stage) {
             Stage.INDEX -> tr("Contacting the mirror…")
-            Stage.DOWNLOAD -> if (BuildConfig.RUSTTERM_FULL_BUNDLE) "Копирование из APK  ${mb(p.done)}"
+            Stage.DOWNLOAD -> if (BuildConfig.REMUX_FULL_BUNDLE) "Копирование из APK  ${mb(p.done)}"
             else if (p.total > 0) "Downloading  ${mb(p.done)} / ${mb(p.total)}" else "Downloading  ${mb(p.done)}"
             Stage.VERIFY -> tr("Verifying checksum…")
             Stage.EXTRACT -> p.message

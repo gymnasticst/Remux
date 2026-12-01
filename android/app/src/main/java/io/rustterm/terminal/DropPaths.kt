@@ -72,7 +72,7 @@ object DropPaths {
     private fun copy(ctx: Context, uri: Uri, forLinux: Boolean): String? {
         val raw = displayName(ctx, uri) ?: "dropped-file"
         val name = raw.map { if (it == '/' || it.code < 0x20) '_' else it }.joinToString("").take(120).ifBlank { "dropped-file" }
-        val dir = if (forLinux) File(Distro.rootfs(ctx), "tmp/rustterm-drop") else File(ctx.cacheDir, "drop")
+        val dir = if (forLinux) File(Distro.rootfs(ctx), "tmp/remux-drop") else File(ctx.cacheDir, "drop")
         dir.mkdirs()
         var target = File(dir, name)
         var n = 1
@@ -98,6 +98,6 @@ object DropPaths {
             target.delete()
             return null
         }
-        return if (forLinux) "/tmp/rustterm-drop/${target.name}" else target.absolutePath
+        return if (forLinux) "/tmp/remux-drop/${target.name}" else target.absolutePath
     }
 }

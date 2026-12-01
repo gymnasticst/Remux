@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">RustTerm</string>
+    <string name="app_name">Remux</string>
     <string name="settings_title">Settings</string>
-    <string name="s_allow_rustterm_to_access_shared_files_q">Allow RustTerm to access shared files?</string>
-    <string name="s_before_installing_linux_rustterm_can_request_access_to_shared_storage_this_lets_linux_use_downloads_documents_and_other_shared_folders_via_storage_android_requires_you_to_enable_all_files_access_in_settings_rustterm_cannot_grant_it_itself_you_can_skip_this_step_and_install_linux_without_shared_storage_then_enable_it_later_in_settings">Before installing Linux, RustTerm can request access to shared storage. This lets Linux use Downloads, Documents and other shared folders via ~/storage. Android requires you to enable All files access in Settings; RustTerm cannot grant it itself. You can skip this step and install Linux without shared storage, then enable it later in Settings.</string>
+    <string name="s_allow_remux_to_access_shared_files_q">Allow Remux to access shared files?</string>
+    <string name="s_before_installing_linux_remux_can_request_access_to_shared_storage_this_lets_linux_use_downloads_documents_and_other_shared_folders_via_storage_android_requires_you_to_enable_all_files_access_in_settings_remux_cannot_grant_it_itself_you_can_skip_this_step_and_install_linux_without_shared_storage_then_enable_it_later_in_settings">Before installing Linux, Remux can request access to shared storage. This lets Linux use Downloads, Documents and other shared folders via ~/storage. Android requires you to enable All files access in Settings; Remux cannot grant it itself. You can skip this step and install Linux without shared storage, then enable it later in Settings.</string>
     <string name="s_open_android_access_settings">Open Android access settings</string>
     <string name="s_install_linux_without_shared_storage">Install Linux without shared storage</string>
     <string name="s_appearance">Appearance</string>
-    <string name="s_installed_opens_automatically_in_rustterm">Installed. Opens automatically in RustTerm.</string>
+    <string name="s_installed_opens_automatically_in_remux">Installed. Opens automatically in Remux.</string>
     <string name="s_install_ubuntu_24_04_lts">Install Ubuntu 24.04 LTS</string>
     <string name="s_downloads_ubuntu_arm64_from_the_official_image">Downloads Ubuntu ARM64 from the official image</string>
     <string name="s_access_granted_storage_has_links_to_downloads_dcim_pictures_music_movies_and_documents">Access granted. ~/storage has links to Downloads, DCIM, Pictures, Music, Movies and Documents.</string>
     <string name="s_not_set_up_run_setup_storage_in_a_terminal_or_tap_here">Not set up. Run setup-storage in a terminal, or tap here.</string>
     <string name="s_ubuntu_re_tools">Ubuntu RE tools</string>
-    <string name="s_rustterm_manager">RustTerm manager</string>
+    <string name="s_remux_manager">Remux manager</string>
     <string name="s_status_diagnostics_updates_rollback_and_backups_in_an_interactive_menu">Status, diagnostics, updates, rollback and backups in an interactive menu</string>
     <string name="s_retry_failed_installation">Retry failed installation</string>
     <string name="s_installs_only_missing_or_damaged_components">Installs only missing or damaged components</string>
@@ -30,7 +30,7 @@
     <string name="s_log_retention">Log retention</string>
     <string name="s_automatic_cleanup_after_30_days_or_above_500_mb">Automatic cleanup after 30 days or above 500 MB</string>
     <string name="s_installation_logs">Installation logs</string>
-    <string name="s_full_command_output_lives_in_var_log_rustterm">Full command output lives in /var/log/rustterm</string>
+    <string name="s_full_command_output_lives_in_var_log_remux">Full command output lives in /var/log/remux</string>
     <string name="s_global_opencode_provider_sign_in_through_connect">Global OpenCode; provider sign-in through /connect</string>
     <string name="s_manual_ubuntu_migration">Manual Ubuntu migration</string>
     <string name="s_needs_a_backup_and_separate_confirmation_never_runs_automatically">Needs a backup and separate confirmation; never runs automatically</string>
@@ -119,7 +119,7 @@
     <string name="s_choose_your_linux_system">Choose your Linux system</string>
     <string name="s_this_apk_has_no_proot_binary_linux_cannot_run_the_android_shell_is_available">This APK has no PRoot binary. Linux cannot run; the Android shell is available.</string>
     <string name="s_use_the_android_shell">Use the Android shell</string>
-    <string name="s_downloading_and_verifying_arm64_linux_keep_rustterm_open_until_setup_finishes">Downloading and verifying ARM64 Linux. Keep RustTerm open until setup finishes.</string>
+    <string name="s_downloading_and_verifying_arm64_linux_keep_remux_open_until_setup_finishes">Downloading and verifying ARM64 Linux. Keep Remux open until setup finishes.</string>
     <string name="s_contacting_the_mirror">Contacting the mirror…</string>
     <string name="s_verifying_checksum">Verifying checksum…</string>
     <string name="s_configuring">Configuring…</string>
@@ -128,7 +128,7 @@
     <string name="s_installation_failed">Installation failed</string>
     <string name="s_try_again">Try again</string>
     <string name="s_use_the_android_shell_only">Use the Android shell only</string>
-    <string name="s_rustterm_startup_recovery">RustTerm startup recovery</string>
+    <string name="s_remux_startup_recovery">Remux startup recovery</string>
     <string name="s_android_recorded_an_unexpected_termination_or_an_unfinished_startup">"Android recorded an unexpected termination or an unfinished startup. "</string>
     <string name="s_the_error_report_below_can_identify_whether_the_app_crashed_or_was_killed_by_the_system">The error report below can identify whether the app crashed or was killed by the system.</string>
     <string name="s_copy_diagnostic_log">Copy diagnostic log</string>
@@ -136,7 +136,7 @@
     <string name="s_try_normal_startup">Try normal startup</string>
     <string name="s_no_terminal_sessions_tap_to_open_a_new_shell">No terminal sessions\nTap + to open a new shell</string>
     <string name="s_recovery_mode_terminal_startup_is_disabled_open_settings_from_the_menu_or_restart_normally">Recovery mode\n\nTerminal startup is disabled.\nOpen Settings from the menu, or restart normally.</string>
-    <string name="s_rustterm_could_not_initialize">RustTerm could not initialize\n\n</string>
+    <string name="s_remux_could_not_initialize">Remux could not initialize\n\n</string>
     <string name="s_copy_the_error_and_send_it_with_the_apk_version">Copy the error and send it with the APK version.</string>
     <string name="s_diagnostic_copied">Diagnostic copied</string>
     <string name="s_rename">Rename</string>
@@ -177,7 +177,7 @@
     <string name="s_exit">Exit</string>
     <string name="s_exit_and_stop_shells">Exit and stop shells</string>
     <string name="s_fonts_proot_ubuntu">Fonts, proot, Ubuntu</string>
-    <string name="s_rustterm_installs_one_distribution_now_you_can_remove_it_and_install_another_later_from_settings">RustTerm installs one distribution now. You can remove it and install another later from Settings.</string>
+    <string name="s_remux_installs_one_distribution_now_you_can_remove_it_and_install_another_later_from_settings">Remux installs one distribution now. You can remove it and install another later from Settings.</string>
     <string name="s_security_toolkit_image_with_nmap_and_metasploit_available">Security toolkit image with nmap and Metasploit available.</string>
     <string name="s_choose_your_linux">Choose your Linux</string>
     <string name="s_recommended_newest_packages_and_the_widest_documentation">Recommended: newest packages and the widest documentation.</string>

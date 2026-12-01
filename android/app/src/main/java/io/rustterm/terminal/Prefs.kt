@@ -100,7 +100,7 @@ object Prefs {
     fun compactProgress(ctx: Context): Boolean = sp(ctx).getBoolean("compactProgress", true)
     fun setCompactProgress(ctx: Context, enabled: Boolean) = edit(ctx) { putBoolean("compactProgress", enabled) }
 
-    /** Print the persistent RustTerm greeting above the real command prompt. */
+    /** Print the persistent Remux greeting above the real command prompt. */
     fun terminalGreeting(ctx: Context): Boolean = sp(ctx).getBoolean("terminalGreeting", true)
     fun setTerminalGreeting(ctx: Context, enabled: Boolean) = edit(ctx) { putBoolean("terminalGreeting", enabled) }
 

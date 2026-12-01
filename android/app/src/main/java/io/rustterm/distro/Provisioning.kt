@@ -20,8 +20,8 @@ class ProvisionRules(
  * is written only after every step succeeded.
  */
 object Provisioning {
-    const val SCRIPT = "usr/local/bin/rustterm-base-provision"
-    const val MARKER = "/var/lib/rustterm/base-provisioned"
+    const val SCRIPT = "usr/local/bin/remux-base-provision"
+    const val MARKER = "/var/lib/remux/base-provisioned"
 
     private const val D = "$"
 
@@ -39,15 +39,15 @@ object Provisioning {
         val aptFlags = def.provision.aptFlags.trim()
         return """
 #!/bin/bash
-# RUSTTERM_BASE_PROVISION_V1
-# Installed by RustTerm for ${def.title} ${def.release}. Safe to re-run; no user files are changed.
+# REMUX_BASE_PROVISION_V1
+# Installed by Remux for ${def.title} ${def.release}. Safe to re-run; no user files are changed.
 set -eu
 MARKER=$MARKER
-LOG=/var/log/rustterm-base-provision.log
+LOG=/var/log/remux-base-provision.log
 PACKAGES="$packages"
 APT_FLAGS="$aptFlags"
-mkdir -p /var/lib/rustterm /var/log /usr/local/bin
-log() { printf '[RustTerm] %s\n' "${D}*" | tee -a "${D}LOG"; }
+mkdir -p /var/lib/remux /var/log /usr/local/bin
+log() { printf '[Remux] %s\n' "${D}*" | tee -a "${D}LOG"; }
 if [ -f "${D}MARKER" ]; then
   log "Base environment already installed; nothing to do."
   exit 0
@@ -60,7 +60,7 @@ update_lists() {
   # shellcheck disable=SC2086
   if ! apt-get update -y ${D}APT_FLAGS >>"${D}LOG" 2>&1; then
     log "ERROR: apt-get update failed; last lines of ${D}LOG:"
-    tail -n 20 "${D}LOG" | sed 's/^/[RustTerm]   /'
+    tail -n 20 "${D}LOG" | sed 's/^/[Remux]   /'
     exit 1
   fi
 }
@@ -87,7 +87,7 @@ while :; do
   fi
   if [ "${D}attempts" -ge 2 ]; then
     log "ERROR: package installation failed; last lines of ${D}LOG:"
-    tail -n 20 "${D}LOG" | sed 's/^/[RustTerm]   /'
+    tail -n 20 "${D}LOG" | sed 's/^/[Remux]   /'
     exit 1
   fi
   log "Installation failed; refreshing package lists and retrying once"
@@ -136,26 +136,26 @@ log "Base environment ready."
     fun ensure(def: DistroDef, root: File, fs: FsOps) {
         val w = RootWriter(root, fs)
         w.dir("usr/local/bin", 0x1ED)
-        w.dir("var/lib/rustterm", 0x1ED)
+        w.dir("var/lib/remux", 0x1ED)
         w.dir("var/log", 0x1ED)
         w.write(SCRIPT, script(def), 0x1ED)
         w.write(PROFILE, PROFILE_TEXT, 0x1A4)
     }
 
     /** Runs the installer from the first interactive login shell until its marker exists. */
-    const val PROFILE = "etc/profile.d/rustterm-provision.sh"
+    const val PROFILE = "etc/profile.d/remux-provision.sh"
     private const val PROFILE_TEXT = """
-# RUSTTERM_BASE_PROVISION_V1: guests installed before this feature never ran the installer.
-[ -f /var/lib/rustterm/base-provisioned ] && return 0
-[ -x /usr/local/bin/rustterm-base-provision ] || return 0
-/usr/local/bin/rustterm-base-provision
+# REMUX_BASE_PROVISION_V1: guests installed before this feature never ran the installer.
+[ -f /var/lib/remux/base-provisioned ] && return 0
+[ -x /usr/local/bin/remux-base-provision ] || return 0
+/usr/local/bin/remux-base-provision
 """
 
     /** Kept current on every launch so guests installed by older builds get prompt marks too. */
-    const val MARKS_FILE = "etc/profile.d/00-rustterm-marks.sh"
+    const val MARKS_FILE = "etc/profile.d/00-remux-marks.sh"
 
     /** Bash prompt marks: `C` before a command runs, `D;<status>` plus `A` when it ends. */
-    const val MARKS = "# OSC 133: RustTerm times commands and notifies about long ones.\n" +
+    const val MARKS = "# OSC 133: Remux times commands and notifies about long ones.\n" +
         "if [ -n \"${D}{BASH_VERSION-}\" ]; then\n" +
         "  PS0='${D}(printf \"\\033]133;C\\007\")'\n" +
         "  PROMPT_COMMAND='__rt_status=${D}?; printf \"\\033]133;D;%s\\007\" \"${D}__rt_status\"; printf \"\\033]133;A\\007\";'\"${D}{PROMPT_COMMAND-}\"\n" +

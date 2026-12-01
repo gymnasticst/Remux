@@ -56,7 +56,7 @@ class SessionService : Service() {
         try {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "RustTerm terminal sessions", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, "Remux terminal sessions", NotificationManager.IMPORTANCE_LOW)
             )
             nm.createNotificationChannel(
                 NotificationChannel(COMMAND_CHANNEL, "Command results", NotificationManager.IMPORTANCE_DEFAULT)
@@ -231,7 +231,7 @@ class SessionService : Service() {
     }
 
     companion object {
-        private const val TAG = "RustTermService"
+        private const val TAG = "RemuxService"
         private const val CHANNEL_ID = "sessions"
         private const val COMMAND_CHANNEL = "commands"
         private const val COMMAND_NOTIF_BASE = 1000

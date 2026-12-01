@@ -11,7 +11,7 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /** Preserves the last fatal JVM exception locally, for diagnosis after an unexpected exit. */
-class RustTermApp : Application() {
+class RemuxApp : Application() {
     override fun onCreate() {
         super.onCreate()
         migrateLegacyPreferences(this)
@@ -26,7 +26,7 @@ class RustTermApp : Application() {
         } catch (e: RuntimeException) {
             // A damaged preferences file must never crash the Application before
             // the recovery launcher has had a chance to open.
-            Log.e("RustTermCrash", "Could not record application start", e)
+            Log.e("RemuxCrash", "Could not record application start", e)
         }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -42,7 +42,7 @@ class RustTermApp : Application() {
             if (previous != null) {
                 previous.uncaughtException(thread, error)
             } else {
-                Log.e("RustTermCrash", "Uncaught exception", error)
+                Log.e("RemuxCrash", "Uncaught exception", error)
                 Process.killProcess(Process.myPid())
                 exitProcess(10)
             }
@@ -87,7 +87,7 @@ class RustTermApp : Application() {
                     .putLong(STARTUP_PHASE_AT, System.currentTimeMillis())
                     .commit()
             } catch (e: RuntimeException) {
-                Log.e("RustTermCrash", "Could not record startup phase: $phase", e)
+                Log.e("RemuxCrash", "Could not record startup phase: $phase", e)
             }
         }
 
@@ -104,7 +104,7 @@ class RustTermApp : Application() {
                 "Previous launch stopped before startup completed. Last stage: $phase"
             }
         } catch (e: RuntimeException) {
-            Log.e("RustTermCrash", "Could not inspect startup phase", e)
+            Log.e("RemuxCrash", "Could not inspect startup phase", e)
             null
         }
 
@@ -115,7 +115,7 @@ class RustTermApp : Application() {
                 )
                 markStartupPhase(context, "startup-error")
             } catch (e: Exception) {
-                Log.e("RustTermCrash", "Failed to save startup diagnostic", e)
+                Log.e("RemuxCrash", "Failed to save startup diagnostic", e)
             }
         }
 
@@ -160,7 +160,7 @@ class RustTermApp : Application() {
                     "Details: ${exit.description?.take(450) ?: "not provided"}\n\n" +
                     "This is Android's recorded process-exit reason, not a full native stack trace."
             } catch (e: RuntimeException) {
-                Log.w("RustTermCrash", "Cannot inspect Android process exit history", e)
+                Log.w("RemuxCrash", "Cannot inspect Android process exit history", e)
                 null
             }
         }
@@ -173,7 +173,7 @@ class RustTermApp : Application() {
                 file.delete()
                 report
             } catch (e: Exception) {
-                Log.w("RustTermCrash", "Cannot read last crash", e)
+                Log.w("RemuxCrash", "Cannot read last crash", e)
                 null
             }
         }

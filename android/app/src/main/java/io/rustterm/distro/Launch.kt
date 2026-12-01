@@ -56,7 +56,7 @@ object Launch {
         }
         if (privateBackups != null) {
             require(privateBackups.isDirectory && !java.nio.file.Files.isSymbolicLink(privateBackups.toPath()))
-            args += listOf("-b", "${privateBackups.absolutePath}:/mnt/rustterm-backups")
+            args += listOf("-b", "${privateBackups.absolutePath}:/mnt/remux-backups")
         }
         args += listOf("-w", "/root")
         args += def.shell

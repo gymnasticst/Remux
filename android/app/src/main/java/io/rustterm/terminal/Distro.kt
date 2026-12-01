@@ -111,7 +111,7 @@ object Distro {
         // survives explicit distro reinstall and is never deleted with the guest.
         val privateBackups = BackupSafExport.privateDirectory(ctx)
         require(!java.nio.file.Files.isSymbolicLink(File(rootfs(ctx, def), "mnt").toPath())) { "Unsafe ${def.title} mnt directory" }
-        val guestBackupMount = File(rootfs(ctx, def), "mnt/rustterm-backups")
+        val guestBackupMount = File(rootfs(ctx, def), "mnt/remux-backups")
         require(!java.nio.file.Files.isSymbolicLink(guestBackupMount.toPath())) { "Unsafe ${def.title} backup mount" }
         require(guestBackupMount.isDirectory || guestBackupMount.mkdirs()) { "Cannot prepare ${def.title} backup mount" }
         val launch = Launch.guest(
@@ -124,9 +124,9 @@ object Distro {
         )
         // Explicit per-session environment; no mutation of user shell dotfiles.
         val appearance = listOf(
-            "RUSTTERM_COLOR=${if (Prefs.colorfulOutput(ctx)) 1 else 0}",
-            "RUSTTERM_COMPACT=${if (Prefs.compactProgress(ctx)) 1 else 0}",
-            "RUSTTERM_WELCOME=${if (Prefs.terminalGreeting(ctx)) 1 else 0}",
+            "REMUX_COLOR=${if (Prefs.colorfulOutput(ctx)) 1 else 0}",
+            "REMUX_COMPACT=${if (Prefs.compactProgress(ctx)) 1 else 0}",
+            "REMUX_WELCOME=${if (Prefs.terminalGreeting(ctx)) 1 else 0}",
         )
         return LaunchSpec(launch.command, launch.args, launch.env + appearance, launch.cwd, launch.title)
     }
@@ -173,7 +173,7 @@ object Distro {
                 val installer = DistroInstaller(AndroidFs)
                 val report: (Progress) -> Unit = { p -> main.post { onProgress(p) } }
                 val cache = File(app.cacheDir, "rootfs-download")
-                if (BuildConfig.RUSTTERM_FULL_BUNDLE && def.id == Ubuntu.def.id) {
+                if (BuildConfig.REMUX_FULL_BUNDLE && def.id == Ubuntu.def.id) {
                     val archive = "bootstrap/ubuntu-rustterm-full.tar.gz"
                     val digestFile = "bootstrap/ubuntu-rustterm-full.tar.gz.sha256"
                     val digest = app.assets.open(digestFile).bufferedReader().use { it.readText().trim() }

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "RustTerm"
+rootProject.name = "Remux"
 include(":app")

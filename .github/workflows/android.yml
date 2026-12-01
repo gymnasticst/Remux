@@ -75,10 +75,10 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           $ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner sign \
             --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
-            --out android/app/build/outputs/apk/release/rustterm-release-signed.apk \
+            --out android/app/build/outputs/apk/release/remux-release-signed.apk \
             android/app/build/outputs/apk/release/app-release-unsigned.apk
           $ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner verify --print-certs \
-            android/app/build/outputs/apk/release/rustterm-release-signed.apk
+            android/app/build/outputs/apk/release/remux-release-signed.apk
 
       - name: Name the APKs by app and version
         run: |
@@ -92,21 +92,21 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match app version $VERSION"
             exit 1
           fi
-          STAGE=rustterm-dist
+          STAGE=remux-dist
           mkdir -p "$STAGE"
           cp android/app/build/outputs/apk/debug/app-debug.apk "$STAGE/$APP-$VERSION-debug.apk"
-          cp android/app/build/outputs/apk/release/rustterm-release-signed.apk "$STAGE/$APP-$VERSION.apk"
+          cp android/app/build/outputs/apk/release/remux-release-signed.apk "$STAGE/$APP-$VERSION.apk"
           ls -la "$STAGE"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rustterm-apk
-          path: rustterm-dist/*.apk
+          name: remux-apk
+          path: remux-dist/*.apk
           if-no-files-found: error
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: rustterm-dist/*.apk
+          files: remux-dist/*.apk
           generate_release_notes: true

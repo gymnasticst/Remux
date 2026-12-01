@@ -20,7 +20,7 @@ import android.widget.TextView
  */
 class StartupActivity : Activity() {
     companion object {
-        private const val STORAGE_ONBOARDING = "rustterm-first-run-storage"
+        private const val STORAGE_ONBOARDING = "remux-first-run-storage"
         private const val STORAGE_DECIDED = "storage-choice-made"
         private const val DISTRO_DECIDED = "distro-choice-made"
         private const val STORAGE_REQUEST_PENDING = "storage-request-pending"
@@ -73,7 +73,7 @@ class StartupActivity : Activity() {
             setTextColor(Color.WHITE)
         })
         column.addView(TextView(this).apply {
-            text = tr("RustTerm installs one distribution now. You can remove it and install another later from Settings.")
+            text = tr("Remux installs one distribution now. You can remove it and install another later from Settings.")
             textSize = 15f
             setTextColor(muted)
             setPadding(0, dp(10), 0, dp(20))
@@ -151,9 +151,9 @@ class StartupActivity : Activity() {
             setTextColor(Color.WHITE)
         })
         column.addView(TextView(this).apply {
-            text = tr("Before installing Linux, RustTerm can request access to shared storage. " +
+            text = tr("Before installing Linux, Remux can request access to shared storage. " +
                 "This lets Linux use Downloads, Documents and other shared folders via ~/storage. " +
-                "Android requires you to enable All files access in Settings; RustTerm cannot grant it itself. " +
+                "Android requires you to enable All files access in Settings; Remux cannot grant it itself. " +
                 "You can skip this step and install Linux without shared storage, then enable it later in Settings.")
             textSize = 15f
             setTextColor(Color.LTGRAY)
@@ -168,7 +168,7 @@ class StartupActivity : Activity() {
                     StorageSetup.request(this@StartupActivity, REQ_FIRST_RUN_STORAGE)
                 } catch (error: Exception) {
                     storageRequestPending = false
-                    android.util.Log.w("RustTermStorage", "Cannot open Android storage settings", error)
+                    android.util.Log.w("RemuxStorage", "Cannot open Android storage settings", error)
                     // The app must remain usable even if OEM firmware has no settings activity.
                     openApp(safe = false)
                 }
@@ -193,7 +193,7 @@ class StartupActivity : Activity() {
         if (StorageSetup.hasAccess(this)) {
             // The Linux rootfs may not exist yet. Distro.linuxSpec will create its links later.
             runCatching { StorageSetup.finish(this) }
-                .onFailure { android.util.Log.w("RustTermStorage", "Shared storage links not ready", it) }
+                .onFailure { android.util.Log.w("RemuxStorage", "Shared storage links not ready", it) }
         }
         openApp(safe = false)
     }
@@ -212,9 +212,9 @@ class StartupActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storageRequestPending = savedInstanceState?.getBoolean(STORAGE_REQUEST_PENDING) ?: false
-        val earlierCrash = RustTermApp.takeLastCrash(this)
-        val androidExit = RustTermApp.takePreviousProcessExit(this)
-        val unfinished = RustTermApp.previousIncompleteStartup(this)
+        val earlierCrash = RemuxApp.takeLastCrash(this)
+        val androidExit = RemuxApp.takePreviousProcessExit(this)
+        val unfinished = RemuxApp.previousIncompleteStartup(this)
         val report = listOfNotNull(earlierCrash, androidExit, unfinished)
             .filter { it.isNotBlank() }
             .distinct()
@@ -262,7 +262,7 @@ class StartupActivity : Activity() {
             setBackgroundColor(Color.rgb(22, 22, 30))
         }
         column.addView(TextView(this).apply {
-            text = tr("RustTerm startup recovery")
+            text = tr("Remux startup recovery")
             textSize = 23f
             setTextColor(Color.WHITE)
         })
@@ -277,7 +277,7 @@ class StartupActivity : Activity() {
             text = tr("Copy diagnostic log")
             setOnClickListener {
                 getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                    ClipData.newPlainText("RustTerm startup diagnostics", report)
+                    ClipData.newPlainText("Remux startup diagnostics", report)
                 )
             }
         })

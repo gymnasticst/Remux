@@ -36,7 +36,7 @@ class ProvisioningTest {
             ?: throw AssertionError("arch lookup missing from the generated script")
         val nameLine = script.lines().firstOrNull { it.trimStart().startsWith("name=") }
             ?: throw AssertionError("SHASUMS lookup missing from the generated script")
-        val dir = File.createTempFile("rustterm-shasums", "").apply { delete(); mkdirs() }
+        val dir = File.createTempFile("remux-shasums", "").apply { delete(); mkdirs() }
         try {
             File(dir, "SHASUMS256.txt").writeText(
                 """
@@ -98,7 +98,7 @@ class ProvisioningTest {
 
     @Test
     fun generatedScriptParsesAsBash() {
-        val file = File.createTempFile("rustterm-provision", ".sh")
+        val file = File.createTempFile("remux-provision", ".sh")
         try {
             file.writeText(Provisioning.script(DistroCatalog.byId("kali")))
             val process = ProcessBuilder("bash", "-n", file.absolutePath).redirectErrorStream(true).start()
@@ -129,7 +129,7 @@ class ProvisioningTest {
             LOOP_BODY
             printf 'calls=%s updates=%s attempts=%s\n' "${'$'}install_calls" "${'$'}updates" "${'$'}attempts"
         """.trimIndent().replace("LOOP_BODY", loop.trimEnd())
-        val file = File.createTempFile("rustterm-retry", ".sh")
+        val file = File.createTempFile("remux-retry", ".sh")
         try {
             file.writeText(harness)
             val process = ProcessBuilder("bash", file.absolutePath).redirectErrorStream(true).start()
@@ -148,7 +148,7 @@ class ProvisioningTest {
         val script = Provisioning.script(ubuntu)
         val function = Regex("(?s)update_lists\\(\\) \\{\\n.*?\\n\\}\\n").find(script)?.value
             ?: throw AssertionError("update_lists missing from the generated script")
-        val dir = File.createTempFile("rustterm-tail", ".d").apply { delete(); mkdirs() }
+        val dir = File.createTempFile("remux-tail", ".d").apply { delete(); mkdirs() }
         val logFile = File(dir, "provision.log")
         val harness = dir.resolve("harness.sh")
         try {
@@ -157,7 +157,7 @@ class ProvisioningTest {
                 set -eu
                 LOG=${'$'}1
                 APT_FLAGS=""
-                log() { printf '[RustTerm] %s\n' "${'$'}*"; }
+                log() { printf '[Remux] %s\n' "${'$'}*"; }
                 apt-get() {
                   printf 'E: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/noble/InRelease: Could not resolve host\n' >> "${'$'}LOG"
                   return 100
@@ -184,7 +184,7 @@ class ProvisioningTest {
         val script = Provisioning.script(ubuntu)
         val loop = Regex("attempts=0\\nwhile :; do\\n(?:.*\\n)*?done\\n").find(script)?.value
             ?: throw AssertionError("retry loop missing from the generated script")
-        val dir = File.createTempFile("rustterm-install-tail", ".d").apply { delete(); mkdirs() }
+        val dir = File.createTempFile("remux-install-tail", ".d").apply { delete(); mkdirs() }
         val logFile = File(dir, "provision.log")
         val harness = dir.resolve("harness.sh")
         try {
@@ -192,7 +192,7 @@ class ProvisioningTest {
                 """
                 set -eu
                 LOG=${'$'}1
-                log() { printf '[RustTerm] %s\n' "${'$'}*"; }
+                log() { printf '[Remux] %s\n' "${'$'}*"; }
                 install_calls=0
                 install_packages() {
                   install_calls=${'$'}((install_calls + 1))

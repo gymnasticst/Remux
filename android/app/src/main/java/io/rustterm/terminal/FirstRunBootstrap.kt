@@ -16,7 +16,7 @@ import java.io.File
  * trusted completion marker; the next launch verifies the image again.
  */
 internal object FirstRunBootstrap {
-    private const val TAG = "RustTermBootstrap"
+    private const val TAG = "RemuxBootstrap"
     private val lock = Any()
     private var started = false
     private var downloading = false
@@ -60,7 +60,7 @@ internal object FirstRunBootstrap {
     private fun claimedFile(ctx: Context) = File(dir(ctx), "enter-ubuntu.claimed.sh")
     private fun failureFile(ctx: Context) = File(dir(ctx), "bootstrap-failed")
     private fun intentFile(ctx: Context) = File(dir(ctx), "new-rootfs-install.intent")
-    private const val INTENT_MAGIC = "RUSTTERM_NEW_ROOTFS_V1"
+    private const val INTENT_MAGIC = "REMUX_NEW_ROOTFS_V1"
 
     /** Only our own previously started fresh Ubuntu install may resume global bootstrap. */
     fun isPendingFreshInstall(ctx: Context): Boolean =
@@ -81,7 +81,7 @@ READY=${quote(launchFile(ctx).absolutePath)}
 CLAIM=${quote(claimedFile(ctx).absolutePath)}
 FAILED=${quote(failureFile(ctx).absolutePath)}
 offset=0
-printf '\033[1;35m◆ RUSTTERM\033[0m  \033[36m${Distro.selected(ctx).title} ${Distro.selected(ctx).release} • setup\033[0m\n'
+printf '\033[1;35m◆ REMUX\033[0m  \033[36m${Distro.selected(ctx).title} ${Distro.selected(ctx).release} • setup\033[0m\n'
 while :; do
   if [ -f "${'$'}LOG" ]; then
     size=${'$'}(wc -c < "${'$'}LOG")
@@ -95,13 +95,13 @@ while :; do
     # Only one terminal can consume the installer handoff. A crashed PTY
     # leaves a stale claim that the next verified bootstrap clears.
     if mv "${'$'}READY" "${'$'}CLAIM" 2>/dev/null; then
-      printf '\n%s\n' '[RustTerm] ${Distro.selected(ctx).title} ready; installing global tools...'
+      printf '\n%s\n' '[Remux] ${Distro.selected(ctx).title} ready; installing global tools...'
       exec /system/bin/sh "${'$'}CLAIM"
     fi
   fi
   if [ -f "${'$'}FAILED" ]; then
-    printf '\n%s\n' '[RustTerm] Installation paused. Restart RustTerm to retry.'
-    printf '%s\n' '[RustTerm] Android shell is available for diagnostics.'
+    printf '\n%s\n' '[Remux] Installation paused. Restart Remux to retry.'
+    printf '%s\n' '[Remux] Android shell is available for diagnostics.'
     exec /system/bin/sh
   fi
   sleep 1
@@ -123,12 +123,12 @@ done
             claimedFile(app).delete()
             failureFile(app).delete()
             val def = Distro.selected(app)
-            logFile(app).writeText("[RustTerm] Checking ${def.title} installation state...\n")
+            logFile(app).writeText("[Remux] Checking ${def.title} installation state...\n")
             if (Distro.isInstalled(app, def)) {
                 if (isPendingFreshInstall(app)) {
                     completeGuest(app, def)
                 } else {
-                    append(app, "[RustTerm] Existing ${def.title} preserved. Explicit migration is required.\n")
+                    append(app, "[Remux] Existing ${def.title} preserved. Explicit migration is required.\n")
                     failureFile(app).writeText("failed\n")
                     synchronized(lock) { started = false }
                 }
@@ -168,7 +168,7 @@ done
         Log.e(TAG, "First-run installation failed", error)
         runCatching {
             append(ctx, "\n[ERROR] ${error.message ?: error.javaClass.simpleName}\n" +
-                "[RustTerm] Setup will resume on the next application start.\n")
+                "[Remux] Setup will resume on the next application start.\n")
         }.onFailure { Log.e(TAG, "Cannot append installation failure log", it) }
         runCatching { failureFile(ctx).writeText("failed\n") }
             .onFailure { Log.e(TAG, "Cannot publish bootstrap failure marker", it) }
@@ -187,7 +187,7 @@ done
             val filled = percent / 5
             "\r\u001B[2K\u001B[36m[" + "#".repeat(filled) + "-".repeat(20 - filled) +
                 "] $percent%\u001B[0m ${def.title} ${progress.done / 1024} / ${progress.total / 1024} KiB"
-        } else "\r\u001B[2K[${def.title}] ${if (def.id == Ubuntu.def.id && BuildConfig.RUSTTERM_FULL_BUNDLE) "Copied from APK" else "Downloaded"} ${progress.done / 1024} KiB"
+        } else "\r\u001B[2K[${def.title}] ${if (def.id == Ubuntu.def.id && BuildConfig.REMUX_FULL_BUNDLE) "Copied from APK" else "Downloaded"} ${progress.done / 1024} KiB"
         Stage.VERIFY -> "\r\u001B[2K[${def.title}] Verifying image checksum..."
         Stage.EXTRACT -> "\r\u001B[2K[${def.title}] Extracting files: ${progress.done} (total unknown)"
         Stage.CONFIGURE -> "\r\u001B[2K[${def.title}] Configuring verified rootfs..."
@@ -204,29 +204,29 @@ done
             val root = Distro.rootfs(ctx, def)
             // This marker identifies *new managed installs*; existing guests
             // are deliberately not migrated just because an APK changed.
-            val managed = File(root, "var/lib/rustterm/rustterm-first-run")
+            val managed = File(root, "var/lib/remux/remux-first-run")
             managed.parentFile?.mkdirs()
-            if (!managed.exists()) managed.writeText("RUSTTERM_MANAGED_2026\n")
+            if (!managed.exists()) managed.writeText("REMUX_MANAGED_2026\n")
             val spec = Distro.linuxSpec(ctx, def)
             val shell = def.shell
             require(spec.args.takeLast(shell.size) == shell)
-            val report = "/var/log/rustterm-first-run.log"
+            val report = "/var/log/remux-first-run.log"
             // The Full APK bundles only the Ubuntu image; other guests run a
             // plain APT setup in the terminal instead.
-            val bundled = BuildConfig.RUSTTERM_FULL_BUNDLE && def.id == Ubuntu.def.id
-            val prebuilt = bundled && File(root, "var/lib/rustterm/prebuilt-full-ready").isFile
+            val bundled = BuildConfig.REMUX_FULL_BUNDLE && def.id == Ubuntu.def.id
+            val prebuilt = bundled && File(root, "var/lib/remux/prebuilt-full-ready").isFile
             if (bundled && !prebuilt) {
                 throw IllegalStateException("Full APK image is missing its verified-ready marker; no fallback APT installation")
             }
-            // RustTerm provisions the guest itself; the RTools bootstrap is retired.
+            // Remux provisions the guest itself; the RTools bootstrap is retired.
             val initialAction = if (prebuilt) {
-                "printf '%s\\n' '=== Checking bundled RustTerm Full ==='; true"
+                "printf '%s\\n' '=== Checking bundled Remux Full ==='; true"
             } else {
-                "printf '%s\\n' '=== RustTerm base packages and Node.js 24 ==='; " +
-                    "/usr/local/bin/rustterm-base-provision; provision=${'$'}?; " +
+                "printf '%s\\n' '=== Remux base packages and Node.js 24 ==='; " +
+                    "/usr/local/bin/remux-base-provision; provision=${'$'}?; " +
                     "if [ \"${'$'}provision\" -ne 0 ]; then " +
                     "printf '%s\\n' '[PAUSED] Base package installation failed; it resumes on the next start.' " +
-                    "'Log: /var/log/rustterm-base-provision.log'; false; else true; fi"
+                    "'Log: /var/log/remux-base-provision.log'; false; else true; fi"
             }
             val followUpDoctor = "true"
             val guest = """
@@ -234,16 +234,16 @@ done
                 { $initialAction; } 2>&1 | tee -a $report
                 code=${'$'}{PIPESTATUS[0]}
                 printf '\n=== Installation result: %s ===\n' "${'$'}code" | tee -a $report
-                mkdir -p /var/lib/rustterm
+                mkdir -p /var/lib/remux
                 if [ "${'$'}code" -eq 0 ]; then
-                    rm -f /var/lib/rustterm/first-run-pending-retry
+                    rm -f /var/lib/remux/first-run-pending-retry
                 else
-                    printf 'pending\n' > /var/lib/rustterm/first-run-pending-retry
-                    printf '%s\n' 'Installation incomplete; use rustterm dpkg doctor before retry. No user files were removed.' | tee -a $report
+                    printf 'pending\n' > /var/lib/remux/first-run-pending-retry
+                    printf '%s\n' 'Installation incomplete; use remux dpkg doctor before retry. No user files were removed.' | tee -a $report
                 fi
                 $followUpDoctor 2>&1 | tee -a $report
-                mkdir -p /var/lib/rustterm
-                printf 'report ready\n' > /var/lib/rustterm/first-run-report-ready
+                mkdir -p /var/lib/remux
+                printf 'report ready\n' > /var/lib/remux/first-run-report-ready
                 printf '\nReport: $report\n'
                 printf 'Press Enter to open the ${def.title} shell...'
                 read -r _

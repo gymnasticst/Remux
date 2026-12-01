@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">RustTerm</string>
+    <string name="app_name">Remux</string>
     <string name="settings_title">Настройки</string>
-    <string name="s_allow_rustterm_to_access_shared_files_q">Разрешить RustTerm доступ к общим файлам?</string>
-    <string name="s_before_installing_linux_rustterm_can_request_access_to_shared_storage_this_lets_linux_use_downloads_documents_and_other_shared_folders_via_storage_android_requires_you_to_enable_all_files_access_in_settings_rustterm_cannot_grant_it_itself_you_can_skip_this_step_and_install_linux_without_shared_storage_then_enable_it_later_in_settings">Перед установкой Linux RustTerm может запросить доступ к общей памяти телефона. После разрешения Downloads, Documents и другие папки будут доступны в Linux через ~/storage. Разрешение «Доступ ко всем файлам» выдаётся только в настройках Android. Этот шаг можно пропустить и установить Linux без доступа к общей памяти; разрешение можно выдать позже в настройках.</string>
+    <string name="s_allow_remux_to_access_shared_files_q">Разрешить Remux доступ к общим файлам?</string>
+    <string name="s_before_installing_linux_remux_can_request_access_to_shared_storage_this_lets_linux_use_downloads_documents_and_other_shared_folders_via_storage_android_requires_you_to_enable_all_files_access_in_settings_remux_cannot_grant_it_itself_you_can_skip_this_step_and_install_linux_without_shared_storage_then_enable_it_later_in_settings">Перед установкой Linux Remux может запросить доступ к общей памяти телефона. После разрешения Downloads, Documents и другие папки будут доступны в Linux через ~/storage. Разрешение «Доступ ко всем файлам» выдаётся только в настройках Android. Этот шаг можно пропустить и установить Linux без доступа к общей памяти; разрешение можно выдать позже в настройках.</string>
     <string name="s_open_android_access_settings">Открыть настройки доступа Android</string>
     <string name="s_install_linux_without_shared_storage">Установить Linux без доступа к памяти</string>
     <string name="s_appearance">Внешний вид</string>
-    <string name="s_installed_opens_automatically_in_rustterm">Установлен. Автоматически открывается в RustTerm.</string>
+    <string name="s_installed_opens_automatically_in_remux">Установлен. Автоматически открывается в Remux.</string>
     <string name="s_install_ubuntu_24_04_lts">Установить Ubuntu 24.04 LTS</string>
     <string name="s_downloads_ubuntu_arm64_from_the_official_image">Загрузка Ubuntu ARM64 из официального образа</string>
     <string name="s_access_granted_storage_has_links_to_downloads_dcim_pictures_music_movies_and_documents">Доступ выдан. В ~/storage есть ссылки на Downloads, DCIM, Pictures, Music, Movies и Documents.</string>
     <string name="s_not_set_up_run_setup_storage_in_a_terminal_or_tap_here">Не настроено. Запустите setup-storage в терминале или нажмите здесь.</string>
     <string name="s_ubuntu_re_tools">Инструменты RE для Ubuntu</string>
-    <string name="s_rustterm_manager">Управление RustTerm</string>
+    <string name="s_remux_manager">Управление Remux</string>
     <string name="s_status_diagnostics_updates_rollback_and_backups_in_an_interactive_menu">Интерактивное меню: статус, диагностика, обновления, откат и резервные копии</string>
     <string name="s_retry_failed_installation">Повторить неудавшуюся установку</string>
     <string name="s_installs_only_missing_or_damaged_components">Установить только отсутствующие или повреждённые компоненты</string>
@@ -30,7 +30,7 @@
     <string name="s_log_retention">Хранение журналов</string>
     <string name="s_automatic_cleanup_after_30_days_or_above_500_mb">Автоматическая очистка после 30 дней или при превышении 500 МБ</string>
     <string name="s_installation_logs">Журналы установки</string>
-    <string name="s_full_command_output_lives_in_var_log_rustterm">Подробный вывод команд доступен в /var/log/rustterm</string>
+    <string name="s_full_command_output_lives_in_var_log_remux">Подробный вывод команд доступен в /var/log/remux</string>
     <string name="s_global_opencode_provider_sign_in_through_connect">Глобальный OpenCode; авторизация провайдеров через /connect</string>
     <string name="s_manual_ubuntu_migration">Ручная миграция Ubuntu</string>
     <string name="s_needs_a_backup_and_separate_confirmation_never_runs_automatically">Требуется резервная копия и отдельное подтверждение; не выполняется автоматически</string>
@@ -119,7 +119,7 @@
     <string name="s_choose_your_linux_system">Выберите Linux-дистрибутив</string>
     <string name="s_this_apk_has_no_proot_binary_linux_cannot_run_the_android_shell_is_available">В APK отсутствует PRoot. Linux не запустится, доступна оболочка Android.</string>
     <string name="s_use_the_android_shell">Использовать оболочку Android</string>
-    <string name="s_downloading_and_verifying_arm64_linux_keep_rustterm_open_until_setup_finishes">Загрузка и проверка Linux для ARM64. Не закрывайте RustTerm до завершения установки.</string>
+    <string name="s_downloading_and_verifying_arm64_linux_keep_remux_open_until_setup_finishes">Загрузка и проверка Linux для ARM64. Не закрывайте Remux до завершения установки.</string>
     <string name="s_contacting_the_mirror">Подключение к серверу…</string>
     <string name="s_verifying_checksum">Проверка контрольной суммы…</string>
     <string name="s_configuring">Настройка…</string>
@@ -128,7 +128,7 @@
     <string name="s_installation_failed">Ошибка установки</string>
     <string name="s_try_again">Повторить</string>
     <string name="s_use_the_android_shell_only">Только оболочка Android</string>
-    <string name="s_rustterm_startup_recovery">Восстановление запуска RustTerm</string>
+    <string name="s_remux_startup_recovery">Восстановление запуска Remux</string>
     <string name="s_android_recorded_an_unexpected_termination_or_an_unfinished_startup">"Android зафиксировал сбой или незавершённый запуск. "</string>
     <string name="s_the_error_report_below_can_identify_whether_the_app_crashed_or_was_killed_by_the_system">Отчёт ниже поможет определить, завершилось ли приложение с ошибкой или было остановлено системой.</string>
     <string name="s_copy_diagnostic_log">Скопировать журнал ошибок</string>
@@ -136,7 +136,7 @@
     <string name="s_try_normal_startup">Обычный запуск</string>
     <string name="s_no_terminal_sessions_tap_to_open_a_new_shell">Нет терминальных сессий\nНажмите +, чтобы открыть оболочку</string>
     <string name="s_recovery_mode_terminal_startup_is_disabled_open_settings_from_the_menu_or_restart_normally">Режим восстановления\n\nЗапуск терминала отключён.\nОткройте настройки в меню или перезапустите приложение.</string>
-    <string name="s_rustterm_could_not_initialize">Не удалось запустить RustTerm\n\n</string>
+    <string name="s_remux_could_not_initialize">Не удалось запустить Remux\n\n</string>
     <string name="s_copy_the_error_and_send_it_with_the_apk_version">Скопируйте ошибку и приложите версию APK.</string>
     <string name="s_diagnostic_copied">Диагностика скопирована</string>
     <string name="s_rename">Переименовать</string>
@@ -177,7 +177,7 @@
     <string name="s_exit">Выход</string>
     <string name="s_exit_and_stop_shells">Выход и остановка оболочек</string>
     <string name="s_fonts_proot_ubuntu">Шрифты, proot, Ubuntu</string>
-    <string name="s_rustterm_installs_one_distribution_now_you_can_remove_it_and_install_another_later_from_settings">RustTerm устанавливает один дистрибутив. Его можно удалить и позже установить другой в настройках.</string>
+    <string name="s_remux_installs_one_distribution_now_you_can_remove_it_and_install_another_later_from_settings">Remux устанавливает один дистрибутив. Его можно удалить и позже установить другой в настройках.</string>
     <string name="s_security_toolkit_image_with_nmap_and_metasploit_available">Образ с набором для безопасности: доступны nmap и Metasploit.</string>
     <string name="s_choose_your_linux">Выберите Linux</string>
     <string name="s_recommended_newest_packages_and_the_widest_documentation">Рекомендуется: самые новые пакеты и лучшая документация.</string>

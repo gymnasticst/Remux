@@ -51,10 +51,10 @@ import java.io.File
  */
 class MainActivity : Activity() {
     private fun tr(s: String): String = L10n.t(this, s)
-    private val stickyCtrlKey = "rustterm-sticky-ctrl"
-    private val stickyAltKey = "rustterm-sticky-alt"
-    private val updatesRequestedKey = "rustterm-updates-requested-this-activity"
-    private val backupExportKey = "rustterm-pending-saf-export"
+    private val stickyCtrlKey = "remux-sticky-ctrl"
+    private val stickyAltKey = "remux-sticky-alt"
+    private val updatesRequestedKey = "remux-updates-requested-this-activity"
+    private val backupExportKey = "remux-pending-saf-export"
 
 
     private var service: SessionService? = null
@@ -117,7 +117,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        RustTermApp.markStartupPhase(this, "MainActivity.onCreate")
+        RemuxApp.markStartupPhase(this, "MainActivity.onCreate")
         try {
             initializeUi(savedInstanceState)
         } catch (error: Exception) {
@@ -247,13 +247,13 @@ class MainActivity : Activity() {
 
     private fun scheduleStartupReady() {
         handler.postDelayed({
-            if (!startupFailed && !isFinishing && !isDestroyed) RustTermApp.markStartupReady(this)
+            if (!startupFailed && !isFinishing && !isDestroyed) RemuxApp.markStartupReady(this)
         }, 2000)
     }
 
     private fun ensureServiceBound() {
         if (serviceBound) return
-        RustTermApp.markStartupPhase(this, "Binding SessionService")
+        RemuxApp.markStartupPhase(this, "Binding SessionService")
         if (!bindService(Intent(this, SessionService::class.java), conn, Context.BIND_AUTO_CREATE)) {
             throw IllegalStateException("Android could not bind SessionService")
         }
@@ -264,11 +264,11 @@ class MainActivity : Activity() {
     private fun showStartupError(error: Throwable) {
         startupFailed = true
         handler.removeCallbacksAndMessages(null)
-        android.util.Log.e("RustTermStartup", "Startup initialization failed", error)
-        RustTermApp.storeStartupError(this, error)
+        android.util.Log.e("RemuxStartup", "Startup initialization failed", error)
+        RemuxApp.storeStartupError(this, error)
         val report = error.stackTraceToString().take(12_000)
         val message = TextView(this).apply {
-            text = tr("RustTerm could not initialize\n\n") +
+            text = tr("Remux could not initialize\n\n") +
                 report.take(3500) + "\n\nCopy the error and send it with the APK version."
             setTextColor(0xFFFFFFFF.toInt())
             textSize = 14f
@@ -279,7 +279,7 @@ class MainActivity : Activity() {
             text = tr("Copy diagnostic log")
             setOnClickListener {
                 getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                    ClipData.newPlainText("RustTerm startup error", report)
+                    ClipData.newPlainText("Remux startup error", report)
                 )
                 Toast.makeText(this@MainActivity, tr("Diagnostic copied"), Toast.LENGTH_SHORT).show()
             }
@@ -509,10 +509,10 @@ class MainActivity : Activity() {
                         val result = runCatching { BackupSafExport.export(applicationContext, tree, archive) }
                         runOnUiThread {
                             if (!isDestroyed) Toast.makeText(this,
-                                result.fold({ "RustTerm backup exported and verified" },
+                                result.fold({ "Remux backup exported and verified" },
                                     { "Backup export failed: ${it.message}" }), Toast.LENGTH_LONG).show()
                         }
-                    }, "rustterm-backup-saf-export").start()
+                    }, "remux-backup-saf-export").start()
                 }
             }
             REQ_SETTINGS -> {
@@ -669,8 +669,8 @@ class MainActivity : Activity() {
     private fun needsFreshBootstrap(): Boolean {
         val fresh = FirstRunBootstrap.isPendingFreshInstall(this)
         return if (Distro.isInstalled(this)) {
-            fresh && (!File(Distro.rootfs(this), "var/lib/rustterm/rustterm-first-run").isFile ||
-                !File(Distro.rootfs(this), "var/lib/rustterm/first-run-report-ready").isFile)
+            fresh && (!File(Distro.rootfs(this), "var/lib/remux/remux-first-run").isFile ||
+                !File(Distro.rootfs(this), "var/lib/remux/first-run-report-ready").isFile)
         } else {
             fresh || !Prefs.setupDismissed(this)
         }
@@ -702,8 +702,8 @@ class MainActivity : Activity() {
             'C' -> if (Prefs.osc52(this)) setClipboardFromOsc52(payload)
             'X' -> when {
                 payload == StorageSetup.COMMAND -> askStorageSetup()
-                payload.startsWith("rustterm-backup-export/") ->
-                    offerBackupSafExport(payload.removePrefix("rustterm-backup-export/"))
+                payload.startsWith("remux-backup-export/") ->
+                    offerBackupSafExport(payload.removePrefix("remux-backup-export/"))
             }
         }
     }
@@ -714,7 +714,7 @@ class MainActivity : Activity() {
     private fun offerBackupSafExport(name: String) {
         if (!BackupSafExport.validName(name) || pendingBackupExportName != null) return
         AlertDialog.Builder(this)
-            .setTitle("Export RustTerm backup")
+            .setTitle("Export Remux backup")
             .setMessage("Choose an Android folder to save $name and its checksum manifest. Existing files are not deleted.")
             .setPositiveButton("Choose folder") { _, _ ->
                 pendingBackupExportName = name
@@ -812,7 +812,7 @@ class MainActivity : Activity() {
         } catch (e: RuntimeException) {
             // The shell is still usable in the bound service while Android
             // disallows the background promotion. Do not kill user sessions.
-            android.util.Log.w("RustTermForeground", "Foreground session unavailable", e)
+            android.util.Log.w("RemuxForeground", "Foreground session unavailable", e)
         }
     }
 

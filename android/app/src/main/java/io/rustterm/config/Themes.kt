@@ -77,7 +77,7 @@ object Themes {
         )
     }
 
-    /** RustTerm default: red Kali-style shell accents on graphite, without green ANSI slots. */
+    /** Remux default: red Kali-style shell accents on graphite, without green ANSI slots. */
     val kaliCrimson = build(
         "kali-crimson", "Kali Crimson", true, "#0D1018", "#E8EAF0",
         "#151821 #FF4D6D #55BCD4 #F4BD71 #75A7FF #C29BEB #5DD3E3 #DDE2EB #515768 #FF738A #7BD6E8 #FFD394 #9BC2FF #D6B9FF #9DE9F0 #FFFFFF",

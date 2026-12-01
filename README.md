@@ -1,4 +1,4 @@
-# RustTerm
+# Remux
 [![CodeQL](https://github.com/gymnasticst/rustterm/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/gymnasticst/rustterm/actions/workflows/github-code-scanning/codeql)
 
 Терминал для Android на Rust: ядро эмуляции, PTY, Debian под PRoot с Node 24,
@@ -107,7 +107,7 @@ trixie из релизов `termux/proot-distro`, проверит SHA-256 и р
 2. `git tag v$(cat VERSION) && git push origin master v$(cat VERSION)`.
 
 CI соберёт оба APK, проверит совпадение тега с `VERSION` и опубликует релиз с
-файлами `RustTerm-<версия>.apk` и `RustTerm-<версия>-debug.apk`.
+файлами `Remux-<версия>.apk` и `Remux-<версия>-debug.apk`.
 
 ## Лицензия
 

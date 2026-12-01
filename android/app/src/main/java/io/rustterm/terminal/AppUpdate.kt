@@ -67,7 +67,7 @@ object AppUpdate {
             conn.connectTimeout = timeoutMs
             conn.readTimeout = timeoutMs
             conn.setRequestProperty("Accept", "application/vnd.github+json")
-            conn.setRequestProperty("User-Agent", "RustTerm-Android")
+            conn.setRequestProperty("User-Agent", "Remux-Android")
             if (conn.responseCode != 200) null
             else conn.inputStream.bufferedReader().use { parse(it.readText()) }
         } finally {
@@ -133,9 +133,9 @@ object AppUpdate {
     fun download(ctx: Context, apkUrl: String, version: String): Boolean = try {
         val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request = DownloadManager.Request(Uri.parse(apkUrl))
-            .setTitle("RustTerm $version")
+            .setTitle("Remux $version")
             .setMimeType("application/vnd.android.package-archive")
-            .setDestinationInExternalFilesDir(ctx, Environment.DIRECTORY_DOWNLOADS, "RustTerm-$version.apk")
+            .setDestinationInExternalFilesDir(ctx, Environment.DIRECTORY_DOWNLOADS, "Remux-$version.apk")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         manager.enqueue(request)
         true

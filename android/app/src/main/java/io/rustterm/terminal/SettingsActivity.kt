@@ -325,7 +325,7 @@ class SettingsActivity : Activity() {
         if (installedDef != null) {
             val def = installedDef
             actionRow(linux, "${def.title} ${def.release}",
-                tr("Installed. Opens automatically in RustTerm.")) {
+                tr("Installed. Opens automatically in Remux.")) {
                 finishWith("select", def.id)
             }
             actionRow(linux, "Reinstall ${def.title}", "Re-downloads the selected Linux (deletes its packages and home)") {
@@ -350,7 +350,7 @@ class SettingsActivity : Activity() {
             else tr("Not set up. Run setup-storage in a terminal, or tap here."),
         ) { finishWith("storage") }
 
-        // RustTerm provisions the guest itself; the RTools maintenance menu is retired.
+        // Remux provisions the guest itself; the RTools maintenance menu is retired.
 
         // Terminal
         sectionTitle(tr("Terminal"))
@@ -614,7 +614,7 @@ class SettingsActivity : Activity() {
                     "License texts are in the app's assets/licenses folder.\n\n" +
                     "PRoot (green-green-avk fork): GNU GPL v2, with talloc (LGPL v3) linked statically. Source: github.com/green-green-avk/proot\n\n" +
                     "Ubuntu Base is downloaded from official Ubuntu mirrors; distribution packages retain their respective licenses. " +
-                    "Ubuntu is a trademark of Canonical Ltd.; RustTerm is not affiliated with Canonical."
+                    "Ubuntu is a trademark of Canonical Ltd.; Remux is not affiliated with Canonical."
             )
             .setPositiveButton(android.R.string.ok, null)
             .show()
