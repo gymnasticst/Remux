@@ -54,11 +54,24 @@ jobs:
           if [ ! -f gradlew ]; then gradle wrapper --gradle-version 8.9; fi
           chmod +x gradlew
 
+      - name: Gradle unit tests
+        working-directory: android
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+        run: ./gradlew :app:test --console=plain --continue
+
+      - name: Upload Gradle test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-test-reports
+          path: android/app/build/reports/tests/
+
       - name: Build APK
         working-directory: android
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
-        run: ./gradlew test assembleDebug assembleRelease --console=plain
+        run: ./gradlew assembleDebug assembleRelease --console=plain
 
       - name: Check the APK contents
         run: |
