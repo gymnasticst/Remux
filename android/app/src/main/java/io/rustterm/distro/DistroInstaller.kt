@@ -21,6 +21,13 @@ class Progress(val stage: Stage, val done: Long, val total: Long, val message: S
 
 class InstallException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
+/**
+ * Memory XZ for Java may spend while unpacking an image. Rootfs tarballs are built with `xz -9`,
+ * whose 64 MiB dictionary needs ~65640 KiB in the decoder — the former 64 MiB limit aborted the
+ * Kali NetHunter install. Keep the budget bounded but above what real images need.
+ */
+internal const val XZ_MEMORY_LIMIT_KIB = 256 * 1024
+
 interface Http {
     fun open(url: String): java.io.InputStream
     fun length(url: String): Long
@@ -195,7 +202,7 @@ class DistroInstaller(
         try {
             progress(Progress(Stage.EXTRACT, 0, 0, "Unpacking"))
             val raw = FileInputStream(part)
-            val stream = if (def.archiveXz) XZInputStream(raw, 64 * 1024) else GZIPInputStream(raw, 64 * 1024)
+            val stream = if (def.archiveXz) XZInputStream(raw, XZ_MEMORY_LIMIT_KIB) else GZIPInputStream(raw, 64 * 1024)
             stream.use { input ->
                 TarExtractor.extract(
                     input, staging, fs,
