@@ -217,4 +217,33 @@ class ProvisioningTest {
             dir.deleteRecursively()
         }
     }
+
+    /** A guest provisioned before the rename keeps its marker, so the installer must not run again. */
+    @Test
+    fun legacyMarkerFromTheOldAppNameIsNotReprovisioned() {
+        val dir = File.createTempFile("remux-profile", ".d").apply { delete(); mkdirs() }
+        try {
+            val legacy = File(dir, Provisioning.LEGACY_MARKER.removePrefix("/"))
+            legacy.parentFile.mkdirs()
+            legacy.writeText("2026-01-01T00:00:00Z\n")
+            val installer = File(dir, "usr/local/bin/remux-base-provision")
+            installer.parentFile.mkdirs()
+            installer.writeText("#!/bin/sh\nprintf 'RAN\\n'\n")
+            installer.setExecutable(true)
+            val profile = File(dir, "profile.sh")
+            profile.writeText(
+                Provisioning.PROFILE_TEXT
+                    .replace("/var/", "${dir.absolutePath}/var/")
+                    .replace("/usr/", "${dir.absolutePath}/usr/")
+            )
+            val process = ProcessBuilder("bash", "-c", "source ${profile.absolutePath}")
+                .redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            assertEquals(output, 0, process.waitFor())
+            assertTrue(output, !output.contains("RAN"))
+            assertTrue(File(dir, "var/lib/remux/base-provisioned").isFile)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

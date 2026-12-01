@@ -142,11 +142,18 @@ log "Base environment ready."
         w.write(PROFILE, PROFILE_TEXT, 0x1A4)
     }
 
+    /** Guests provisioned before the rename to Remux keep their marker under the old name. */
+    const val LEGACY_MARKER = "/var/lib/rustterm/base-provisioned"
+
     /** Runs the installer from the first interactive login shell until its marker exists. */
     const val PROFILE = "etc/profile.d/remux-provision.sh"
-    private const val PROFILE_TEXT = """
-# REMUX_BASE_PROVISION_V1: guests installed before this feature never ran the installer.
+    internal const val PROFILE_TEXT = """
+# REMUX_BASE_PROVISION_V2: guests installed before this feature never ran the installer,
+# and guests provisioned before the rename still carry the old marker path.
 [ -f /var/lib/remux/base-provisioned ] && return 0
+if [ -f /var/lib/rustterm/base-provisioned ]; then
+  mkdir -p /var/lib/remux 2>/dev/null && cp /var/lib/rustterm/base-provisioned /var/lib/remux/base-provisioned 2>/dev/null && return 0
+fi
 [ -x /usr/local/bin/remux-base-provision ] || return 0
 /usr/local/bin/remux-base-provision
 """
