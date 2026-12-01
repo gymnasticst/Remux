@@ -154,7 +154,7 @@ object TarExtractor {
             onProgress?.invoke(files, bytes)
         }
         // Hard links last: their targets exist now. Falls back to a copy where links are not permitted.
-        for ((rel, linkRel, _) in hardlinks) {
+        for ((rel, linkRel, mode) in hardlinks) {
             val target = resolveForWrite(root, rel)
             val source = resolveForWrite(root, linkRel)
             target.parentFile?.mkdirs()
@@ -162,7 +162,13 @@ object TarExtractor {
             try {
                 fs.hardlink(source, target)
             } catch (e: Exception) {
-                if (source.isFile) source.copyTo(target, overwrite = true) else throw TarException("hard link target missing: $linkRel")
+                if (source.isFile) {
+                    source.copyTo(target, overwrite = true)
+                    // The copy is a new file, so it inherits the app umask instead of the header mode.
+                    fs.chmod(target, (mode and 0x1FF) or 0x180)
+                } else {
+                    throw TarException("hard link target missing: $linkRel")
+                }
             }
             files++
         }

@@ -54,17 +54,93 @@ class TarStripTest {
         assertEquals("usr/lib", Files.readSymbolicLink(lib).toString())
     }
 
-    private class Entry(val name: String, val type: Char, val link: String = "", val data: ByteArray = ByteArray(0))
+    private val chmodFs = object : FsOps {
+        override fun symlink(target: String, link: File) {
+            Files.createSymbolicLink(link.toPath(), File(target).toPath())
+        }
 
-    private fun entry(name: String, type: Char = '0', link: String = "", data: ByteArray = ByteArray(0)) =
-        Entry(name, type, link, data)
+        override fun hardlink(existing: File, link: File) {
+            Files.createLink(link.toPath(), existing.toPath())
+        }
+
+        override fun chmod(file: File, mode: Int) {
+            Files.setAttribute(file.toPath(), "unix:mode", mode)
+        }
+    }
+
+    private val noLinksFs = object : FsOps {
+        override fun symlink(target: String, link: File) {
+            Files.createSymbolicLink(link.toPath(), File(target).toPath())
+        }
+
+        override fun hardlink(existing: File, link: File) {
+            throw java.io.IOException("hard links not permitted")
+        }
+
+        override fun chmod(file: File, mode: Int) {
+            Files.setAttribute(file.toPath(), "unix:mode", mode)
+        }
+    }
+
+    private fun unixMode(file: File): Int =
+        Files.getAttribute(file.toPath(), "unix:mode") as Int
+
+    @Test
+    fun extractionKeepsExecuteBitsOnFilesAndDirectories() {
+        val archive = tar(
+            entry("root/", type = '5'),
+            entry("root/bin/", type = '5'),
+            entry("root/bin/tool", data = "#!/bin/sh\n".toByteArray()),
+            entry("root/etc/", type = '5', mode = 0b110_101_101), // 0755 directory in the header
+        )
+        val dest = tmp.newFolder("exec")
+
+        TarExtractor.extract(ByteArrayInputStream(archive), dest, chmodFs, stripTopDir = "root")
+
+        assertTrue("file keeps its execute bit", unixMode(File(dest, "bin/tool")) and 0x40 != 0)
+        assertTrue("directory keeps its execute bit", unixMode(File(dest, "bin")) and 0x40 != 0)
+        assertTrue("plain directory keeps its execute bit", unixMode(File(dest, "etc")) and 0x40 != 0)
+    }
+
+    @Test
+    fun hardLinkCopyFallbackKeepsTheExecuteBit() {
+        val archive = tar(
+            entry("tools/", type = '5'),
+            entry("tools/tool", data = "#!/bin/sh\n".toByteArray()),
+            entry("tools/tool-alias", type = '1', link = "tools/tool"),
+        )
+        val dest = tmp.newFolder("fallback")
+
+        TarExtractor.extract(ByteArrayInputStream(archive), dest, noLinksFs, stripTopDir = null)
+
+        val alias = File(dest, "tools/tool-alias")
+        assertTrue("copy fallback produced the hard link entry", alias.isFile)
+        assertTrue("copied file keeps its execute bit", unixMode(alias) and 0x40 != 0)
+    }
+
+    private class Entry(
+        val name: String,
+        val type: Char,
+        val link: String = "",
+        val data: ByteArray = ByteArray(0),
+        val mode: Int = 0b111_101_101,
+    )
+
+    private fun entry(
+        name: String,
+        type: Char = '0',
+        link: String = "",
+        data: ByteArray = ByteArray(0),
+        mode: Int = 0b111_101_101,
+    ) =
+        Entry(name, type, link, data, mode)
 
     private fun tar(vararg entries: Entry): ByteArray {
         val out = ByteArrayOutputStream()
         for (e in entries) {
             val header = ByteArray(512)
             put(header, 0, 100, e.name)
-            put(header, 100, 8, octal(0b111_101_101)) // 0755
+            put(header, 100, 8, octal(e.mode.toLong()))
             put(header, 108, 8, octal(0))
             put(header, 116, 8, octal(0))
             put(header, 124, 12, octal(e.data.size.toLong()))
