@@ -89,6 +89,7 @@ class MainActivity : Activity() {
     private var startupFailed = false
     private var serviceBound = false
     private var pendingSpec: LaunchSpec? = null
+    private var pendingFreshInstall = false
 
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -381,7 +382,7 @@ class MainActivity : Activity() {
         m.add(0, 7, 35, "Exit and stop shells")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                2 -> showSetup()
+                2 -> startFreshInstall()
                 3 -> openTab(Distro.androidSpec(this))
                 4 -> current?.let { closeSession(it) }
                 5 -> startStorageSetup()
@@ -464,9 +465,9 @@ class MainActivity : Activity() {
             REQ_SETTINGS -> {
                 data?.getStringExtra("distro_id")?.let { Distro.select(this, it) }
                 when (data?.getStringExtra("action")) {
-                    "install" -> showSetup()
+                    "install" -> startFreshInstall()
                     "select" -> if (Distro.isInstalled(this)) openTab(Distro.linuxSpec(this))
-                    "reinstall" -> removeLinux { showSetup(); startInstall() }
+                    "reinstall" -> removeLinux { startFreshInstall() }
                     "remove" -> {
                         val name = Distro.selected(this).title
                         removeLinux { Toast.makeText(this, "$name removed", Toast.LENGTH_SHORT).show() }
@@ -487,6 +488,22 @@ class MainActivity : Activity() {
 
     private fun showSetup() {
         setupCard.showIntro(Distro.prootAvailable(this))
+    }
+
+    /**
+     * Settings and the overflow menu start the first-run Setup tab. The overlay card is the retired
+     * install screen, so after a removal it would show the previous interface again.
+     */
+    private fun startFreshInstall() {
+        setupCard.hide()
+        Prefs.setSetupDismissed(this, false)
+        val svc = service
+        if (svc != null) {
+            openBootstrapTab(svc, selectTab = true)
+        } else {
+            pendingFreshInstall = true
+            ensureServiceBound()
+        }
     }
 
     private fun startInstall() {
@@ -544,7 +561,14 @@ class MainActivity : Activity() {
         val def = Distro.selected(this)
         service?.sessions?.filter { it.defaultTitle == def.id }?.forEach { removeSession(it) }
         Distro.remove(this, def) { err ->
-            if (err != null) Toast.makeText(this, "Could not remove: ${err.message}", Toast.LENGTH_LONG).show() else then()
+            if (err != null) {
+                Toast.makeText(this, "Could not remove: ${err.message}", Toast.LENGTH_LONG).show()
+            } else {
+                // The guest is gone; a stale setup state would resurrect the previous interface.
+                FirstRunBootstrap.reset(this)
+                Prefs.setSetupDismissed(this, false)
+                then()
+            }
         }
     }
 
@@ -559,6 +583,11 @@ class MainActivity : Activity() {
         pendingSpec = null
         if (requested != null) {
             openTab(requested)
+            return
+        }
+        if (pendingFreshInstall) {
+            pendingFreshInstall = false
+            openBootstrapTab(svc, selectTab = true)
             return
         }
         when {

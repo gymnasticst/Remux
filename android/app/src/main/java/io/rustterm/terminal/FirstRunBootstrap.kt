@@ -36,6 +36,24 @@ internal object FirstRunBootstrap {
     /** A manual reinstall must never race an active first-run installer. */
     fun isActive(): Boolean = synchronized(lock) { started }
 
+    /**
+     * Forget a previous setup after its guest was removed, so the next install starts from a clean
+     * first run instead of resuming a stale watcher, log or failure marker.
+     */
+    fun reset(ctx: Context) {
+        synchronized(lock) {
+            started = false
+            downloading = false
+            watcherAttached = false
+        }
+        resetDir(dir(ctx))
+    }
+
+    /** Removes our own setup artifacts; split out from [reset] so the cleanup stays unit-testable. */
+    internal fun resetDir(folder: File) {
+        folder.listFiles()?.forEach { it.deleteRecursively() }
+    }
+
     private fun dir(ctx: Context) = File(ctx.filesDir, "bootstrap")
     private fun logFile(ctx: Context) = File(dir(ctx), "progress.log")
     private fun launchFile(ctx: Context) = File(dir(ctx), "enter-ubuntu.sh")
