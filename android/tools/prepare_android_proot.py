@@ -160,16 +160,60 @@ def read_member(deb: bytes, suffix: str) -> bytes:
     tarbytes = extract_data_tar(deb)
     with tarfile.open(fileobj=io.BytesIO(tarbytes), mode="r:*") as tf:
         wanted = GUEST_PREFIX + suffix
-        candidates = [m for m in tf.getmembers() if m.name.lstrip("./") == wanted]
-        if len(candidates) != 1 or not candidates[0].isfile():
+
+        # A package may contain a linker-name symlink or a versioned library
+        # instead of a regular file at the requested path. For ELF extraction,
+        # follow only a safe, in-package symlink chain within usr/lib.
+        candidates = [m for m in tf.getmembers()
+                      if m.name.lstrip("./") == wanted]
+
+        if len(candidates) == 1 and candidates[0].isfile():
+            member = candidates[0]
+        elif len(candidates) == 1 and candidates[0].issym():
+            member = resolve_package_symlink(tf, candidates[0], wanted)
+        else:
             raise ValueError(f"Missing / unsafe package member: {wanted}")
-        member = candidates[0]
+
         if member.size <= 0 or member.size > MAX_PACKAGE_BYTES:
             raise ValueError(f"Invalid ELF size: {member.name}")
         fileobj = tf.extractfile(member)
         if fileobj is None:
             raise ValueError(f"Cannot read {wanted}")
         return fileobj.read()
+
+
+def resolve_package_symlink(tf: tarfile.TarFile, member: tarfile.TarInfo,
+                            wanted: str) -> tarfile.TarInfo:
+    """Resolve an absolute or relative symlink safely inside the package prefix."""
+    for _ in range(8):
+        link = member.linkname
+        if link.startswith("/"):
+            resolved = GUEST_PREFIX + link.lstrip("/")
+        elif "/" in link:
+            # Rare absolute-pkg-root-style targets are not accepted.
+            resolved = str((Path(GUEST_PREFIX) / member.name.lstrip("./").replace(GUEST_PREFIX, "") /
+                             Path(link)).resolve()).replace("//", "/")
+            resolved = resolved.replace(str(Path.cwd()) + "/", "")
+        else:
+            base = member.name.lstrip("./")
+            resolved = str(Path(base).parent / link)
+
+        resolved = resolved.lstrip("./")
+        candidates = [m for m in tf.getmembers()
+                      if m.name.lstrip("./") == resolved]
+        if len(candidates) != 1:
+            raise ValueError(f"Missing / unsafe package symlink target: {resolved}")
+
+        target = candidates[0]
+        if target.isfile():
+            if not resolved.startswith(GUEST_PREFIX):
+                raise ValueError(f"Unsafe package symlink target: {resolved}")
+            return target
+        if not target.issym():
+            raise ValueError(f"Unsafe package symlink target: {resolved}")
+        member = target
+
+    raise ValueError(f"Too many symlink levels for package member: {wanted}")
 
 
 def check_elf(contents: bytes, label: str, machine: int, abi: str) -> None:
@@ -266,10 +310,10 @@ def prepare(abi: str, output: Path, cache: Path, patchelf: str = "patchelf") -> 
         }
         (staging / "proot-build.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n")
         if output.is_symlink():
-            raise ValueError(f"Refusing symlink output: {output}")
+            raise ValueError("Refusing symlink output: {output}")
         if output.exists():
             if not output.is_dir():
-                raise ValueError(f"Refusing non-directory output: {output}")
+                raise ValueError("Refusing non-directory output: {output}")
             shutil.rmtree(output)
         output.mkdir(parents=True)
         for path in staging.iterdir():
@@ -296,7 +340,7 @@ def main() -> int:
             print(f"Verified existing PRoot for {abi}")
             continue
         try:
-            prepare(abi, output, args.cache, patchelf=args.patchelf)
+            prepare(abi, output, cache=args.cache, patchelf=args.patchelf)
         except Exception as exc:
             print(f"PRoot preparation failed, APK build must STOP: {exc}", file=sys.stderr)
             return 1
