@@ -1,114 +1,200 @@
-# Remux
-[![CodeQL](https://github.com/gymnasticst/rustterm/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/gymnasticst/rustterm/actions/workflows/github-code-scanning/codeql)
+<p align="center">
+  <img src="android/app/src/main/res/drawable/ic_launcher_fg.xml" width="128" alt="Remux">
+</p>
 
-Терминал для Android на Rust: ядро эмуляции, PTY, Debian под PRoot с Node 24,
-вкладки, общее хранилище (`/sdcard`), анимации, темы и поддержка Samsung DeX.
+<h1 align="center">Remux</h1>
 
-При первом запуске Debian и storage настраиваются автоматически — один раз;
-все последующие запуска сразу открывают bash в PRoot.
+<p align="center">
+  <b>Мощный терминал для Android с PRoot-средами Ubuntu, Debian и Kali Linux.</b>
+</p>
 
-Приложение собрано из двух частей: Rust-библиотека, которая делает всю работу
-(эмуляция, PTY, установка дистрибутивов), и тонкий Kotlin-слой на стандартных
-Android-вью, который рисует кадры и принимает ввод.
+<p align="center">
+  <a href="https://github.com/gymnasticst/Remux/actions/workflows/android.yml"><img src="https://github.com/gymnasticst/Remux/actions/workflows/android.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/gymnasticst/Remux/actions"><img src="https://img.shields.io/github/actions/workflow/status/gymnasticst/Remux/android.yml?branch=master&label=CI&logo=github" alt="CI"></a>
+  <a href="https://github.com/gymnasticst/Remux/releases"><img src="https://img.shields.io/github/v/release/gymnasticst/Remux?logo=github&label=Release" alt="Release"></a>
+  <a href="https://github.com/gymnasticst/Remux/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-core-orange?logo=rust&logoColor=white" alt="Rust"></a>
+  <a href="https://developer.android.com/kotlin"><img src="https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin"></a>
+  <a href="https://t.me/nthntr"><img src="https://img.shields.io/badge/Telegram-%40nthntr-26A5E4?logo=telegram&logoColor=white" alt="Telegram"></a>
+</p>
 
-APK содержит PRoot и Rust-ядро для `arm64-v8a` и `x86_64`; ARMv7-устройства и
-32-битные x86 не поддерживаются.
+<p align="center">
+  <a href="#русский">Русский</a> • <a href="#english">English</a>
+</p>
 
-## Возможности
+---
 
-- **Эмуляция VT100/xterm**: SGR, 256 и true-colour, альтернативный экран,
-  области прокрутки, вставка/удаление символов, OSC-заголовок, DSR/DA-ответы.
-- **PTY через Rust**: `openpty` + `fork`/`exec`, ресайз окна, прощание с
-  процессом при закрытии.
-- **Поиск по буферу**: без учёта регистра по scrollback и экрану, переход к
-  совпадению и подсветка (меню → «Найти в буфере…»).
-- **Уведомления о командах**: bash-отметки OSC 133; команда дольше 5 секунд,
-  завершившаяся в фоне, присылает уведомление с кодом выхода.
-- **Обновления приложения**: настройки → «Проверить обновление»: сравнение с
-  GitHub Releases и загрузка APK системным загрузчиком.
-- **Debian под PRoot**: установка образа Debian trixie (aarch64, arm, x86_64,
-  i686) с проверкой SHA-256, распаковка `.deb` с PRoot и `libtalloc`, затем
-  автоматическая установка базовых пакетов и **Node.js 24** (`node -v` → v24.x).
-- **Анимации**: мигающий курсор, плавный скролл, анимированные темы,
-  bottom-sheet настроек.
-- **Кастомизация**: шесть палитр, размер шрифта, форма курсора, прозрачность
-  фона, доп. клавиши (Ctrl/C, Tab, стрелки, `|`, `~`), подсветка жирного.
-- **Samsung DeX / внешняя клавиатура**: free-form окно (`resizeableActivity`),
-  колесо мыши — прокрутка истории, полные Ctrl/Alt-комбинации и F1–F12,
-  правая кнопка — вставка.
+## Русский
 
-## Архитектура
+**Remux** — терминал для Android на базе Rust и Kotlin. Приложение совмещает VT-консоль, PTY, интеграцию PRoot и полноценные Linux-среды Ubuntu, Debian и Kali Linux.
 
+### Возможности
+
+- VT100/xterm-совместимая эмуляция терминала
+- 256 цветов и true-color, альтернативный экран и scrollback
+- Rust-ядро с PTY, JNI-мостом и поиском по буферу
+- PRoot-среды Ubuntu, Debian и Kali Linux
+- Автоматическое первое подключение и запуск shell
+- Общий доступ к хранилищу Android через `/sdcard`
+- Ubuntu и Debian с обновляемым окружением и базовыми пакетами
+- Уведомления о завершении длительных команд
+- Вкладки, темы, анимации и пользовательские палитры
+- Размер и вид курсора, прозрачность фона и дополнительные клавиши
+- Samsung DeX и внешние клавиатуры
+- Проверка обновлений и загрузка APK из GitHub Releases
+
+### Поддерживаемая архитектура
+
+- `arm64-v8a`
+- `x86_64`
+
+Устройства ARMv7 и 32-битные x86 не поддерживаются.
+
+### Архитектура проекта
+
+```text
+crates/term-core/       Rust: VT-парсер, экран, scrollback, PTY, JNI
+android/app/            Kotlin UI, рендеринг, настройки, PRoot-интеграция
+android/tools/          подготовка PRoot и вспомогательные инструменты
+scripts/                кросс-компиляция Rust
+.github/workflows/      сборка, тесты и публикация релизов
 ```
-crates/term-core      парсер VT, сетка, скроллбэк и поиск, PTY, клавиши, JNI-мост
-android/app           Kotlin UI (custom views), рендерер, установщик дистрибутивов
-android/tools         подготовка PRoot из пакетов Termux (фиксированные SHA-256)
-scripts/build-rust.sh кросс-сборка под arm64-v8a / x86_64
-```
 
-Версия приложения живёт в одном файле `VERSION` в корне: Gradle берёт из него
-`versionName` и вычисляет `versionCode` (`0.5.7` → `507`), CI проверяет, что тег
-`vX.Y.Z` совпадает с ним.
+### Сборка
 
-Кадр передаётся в Kotlin одним `ByteArray`: заголовок `rows, cols, cursor`,
-далее по 13 байт на ячейку (символ, цвет текста, цвет фона, атрибуты).
+Требования:
 
-## Сборка
-
-Нужны Rust (с таргетами Android), Android SDK 34, NDK 27 и JDK 17+.
+- Rust с Android-таргетами
+- Android SDK 34 или новее
+- Android NDK 27
+- JDK 17+
 
 ```bash
-rustup target add aarch64-linux-android x86_64-linux-android
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 export ANDROID_HOME=$HOME/android-sdk
 export ANDROID_NDK_HOME=$HOME/android-sdk/ndk/27.2.12479018
 
-bash scripts/build-rust.sh          # соберёт libterm_core.so в app/src/main/jniLibs
-cd android && ./gradlew assembleDebug
+bash scripts/build-rust.sh
+cd android
+./gradlew assembleDebug assembleRelease
 ```
 
-Gradle сам вызывает `cargo ndk` (нужен `cargo install cargo-ndk`) и
-`tools/prepare_android_proot.py`; отдельный запуск скрипта нужен только если
-хочется собрать ядро без Gradle.
+Готовые APK:
 
-APK появится в `android/app/build/outputs/apk/debug/app-debug.apk`.
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+android/app/build/outputs/apk/release/app-release-unsigned.apk
+```
 
-## Тесты
+### Тесты
 
 ```bash
-cargo test --workspace              # ядро, bootstrap, .deb, PTY
-cd android && ./gradlew test        # разбор кадра на JVM
+cargo test --workspace --tests
+cd android
+./gradlew :app:test --console=plain
 ```
 
-## Установка Debian
+### Релиз
 
-На первом экране нажмите **Install Debian**: приложение скачает образ Debian
-trixie из релизов `termux/proot-distro`, проверит SHA-256 и распакует его во
-внутреннее хранилище. Затем оно попробует поставить PRoot из репозитория Termux
-и запустит `/bin/bash` внутри PRoot. Если PRoot поставить не удалось, терминал
-всё равно работает — в режиме Android shell.
+1. Обновите значение в файле `VERSION`.
+2. Создайте соответствующий тег:
 
-После распаковки приложение запускает подготовку окружения: `apt-get install`
-базовых пакетов (`git`, `curl`, `wget`, `python3`, `build-essential`, `sudo`,
-`htop`…) и Node.js 24 из NodeSource. Прогресс виден на экране установки.
+```bash
+git tag v$(cat VERSION)
+git push origin master v$(cat VERSION)
+```
 
-## Ограничения
+GitHub Actions соберёт APK и опубликует файлы релиза.
 
-- PRoot и `libtalloc` берутся из APT-репозитория Termux; раскладка репозитория
-  может измениться, тогда приложение откатится на нативный shell.
-- На устройстве сборка и запуск здесь не проверялись: в окружении не было
-  ни эмулятора, ни Android-устройства. Проверено: кросс-компиляция под arm64 и
-  x86_64, `cargo test`, `gradle test`, сборка APK.
-- Мышь в полноэкранных TUI-приложениях (например, `htop`) пока только
-  прокручивается, SGR-mouse-репорты не отправляются.
+### Связь
 
-## Релиз
+Telegram: [@nthntr](https://t.me/nthntr)
 
-1. Поднимите версию в `VERSION` и закоммитьте изменения.
-2. `git tag v$(cat VERSION) && git push origin master v$(cat VERSION)`.
+### Лицензия
 
-CI соберёт оба APK, проверит совпадение тега с `VERSION` и опубликует релиз с
-файлами `Remux-<версия>.apk` и `Remux-<версия>-debug.apk`.
+Проект распространяется по лицензии [MIT](LICENSE).
 
-## Лицензия
+---
 
-MIT, см. `LICENSE`.
+## English
+
+**Remux** is an Android terminal powered by Rust and Kotlin. It combines VT terminal emulation, PTY support, PRoot integration, and Linux environments such as Ubuntu, Debian, and Kali Linux.
+
+### Features
+
+- VT100/xterm-compatible terminal emulation
+- 256 colors and true-color support
+- Alternative screen and scrollback buffer
+- Rust PTY core with a Kotlin JNI bridge
+- PRoot environments for Ubuntu, Debian, and Kali Linux
+- Automatic first-run setup
+- Shared Android storage access through `/sdcard`
+- Tabs, themes, animations, and custom palettes
+- Cursor customization and extra keyboard keys
+- Samsung DeX and external keyboard support
+- Mouse scrolling and command completion notifications
+- Update checks with APK downloads from GitHub Releases
+
+### Supported architectures
+
+- `arm64-v8a`
+- `x86_64`
+
+ARMv7 and 32-bit x86 devices are not supported.
+
+### Project structure
+
+```text
+crates/term-core/       Rust: VT parser, screen, scrollback, PTY, JNI
+android/app/            Kotlin UI, renderer, settings, PRoot integration
+android/tools/          PRoot preparation and support tools
+scripts/                Rust cross-compilation
+.github/workflows/      build, testing, and release automation
+```
+
+### Build
+
+Requirements:
+
+- Rust with Android targets
+- Android SDK 34 or newer
+- Android NDK 27
+- JDK 17+
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+export ANDROID_HOME=$HOME/android-sdk
+export ANDROID_NDK_HOME=$HOME/android-sdk/ndk/27.2.12479018
+
+bash scripts/build-rust.sh
+cd android
+./gradlew assembleDebug assembleRelease
+```
+
+### Tests
+
+```bash
+cargo test --workspace --tests
+cd android
+./gradlew :app:test --console=plain
+```
+
+### Release
+
+1. Update the value in `VERSION`.
+2. Create and push the matching tag:
+
+```bash
+git tag v$(cat VERSION)
+git push origin master v$(cat VERSION)
+```
+
+GitHub Actions builds the APKs and publishes the release artifacts.
+
+### Contact
+
+Telegram: [@nthntr](https://t.me/nthntr)
+
+### License
+
+Released under the [MIT License](LICENSE).
