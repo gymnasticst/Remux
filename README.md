@@ -1,13 +1,7 @@
-<p align="center">
-  <img src="android/app/src/main/res/drawable/ic_launcher_fg.xml" width="128" alt="Remux">
-</p>
-
-<h1 align="center">Remux</h1>
-
+<h1 align="center"><b>Remux</b></h1>
 <p align="center">
   <b>Мощный терминал для Android с PRoot-средами Ubuntu, Debian и Kali Linux.</b>
 </p>
-
 <p align="center">
   <a href="https://github.com/gymnasticst/Remux/actions/workflows/android.yml"><img src="https://github.com/gymnasticst/Remux/actions/workflows/android.yml/badge.svg" alt="Build"></a>
   <a href="https://github.com/gymnasticst/Remux/actions"><img src="https://img.shields.io/github/actions/workflow/status/gymnasticst/Remux/android.yml?branch=master&label=CI&logo=github" alt="CI"></a>
