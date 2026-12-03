@@ -1,4 +1,4 @@
-<h1 align="center"><b>Remux</b></h1>
+<h1 align="center"><b>Remux</b> Terminal</h1>
 <p align="center">
   <a href="https://github.com/gymnasticst/Remux/actions/workflows/android.yml"><img src="https://github.com/gymnasticst/Remux/actions/workflows/android.yml/badge.svg" alt="Build"></a>
   <a href="https://github.com/gymnasticst/Remux/actions"><img src="https://img.shields.io/github/actions/workflow/status/gymnasticst/Remux/android.yml?branch=master&label=CI&logo=github" alt="CI"></a>
@@ -7,10 +7,6 @@
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-core-orange?logo=rust&logoColor=white" alt="Rust"></a>
   <a href="https://developer.android.com/kotlin"><img src="https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin"></a>
   <a href="https://t.me/nthntr"><img src="https://img.shields.io/badge/Telegram-%40nthntr-26A5E4?logo=telegram&logoColor=white" alt="Telegram"></a>
-</p>
-
-<p align="center">
-  <h3>is an Android terminal powered by Rust and Kotlin. It combines VT terminal emulation, PTY support, PRoot integration, and Linux environments such as Ubuntu, Debian, and Kali Linux.</h3>
 </p>
 
 ---
