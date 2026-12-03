@@ -18,8 +18,6 @@
 
 ---
 
-## Русский
-
 **Remux** — терминал для Android на базе Rust и Kotlin. Приложение совмещает VT-консоль, PTY, интеграцию PRoot и полноценные Linux-среды Ubuntu, Debian и Kali Linux.
 
 ### Возможности
@@ -109,8 +107,6 @@ Telegram: [@nthntr](https://t.me/nthntr)
 Проект распространяется по лицензии [MIT](LICENSE).
 
 ---
-
-## English
 
 **Remux** is an Android terminal powered by Rust and Kotlin. It combines VT terminal emulation, PTY support, PRoot integration, and Linux environments such as Ubuntu, Debian, and Kali Linux.
 
