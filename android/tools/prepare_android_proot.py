@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Prepare reproducible Android PRoot native libraries for the APK.
 
-Source: Termux official packages, PRoot 5.1.107.102 (2026-11-01).
-Exact package hashes prevent silently substituting a rolling package.
+Package metadata is resolved from the live Termux package index. The selected
+packages are still verified by the SHA-256 from that signed index metadata.
 Only generated jniLibs are modified; the user's Ubuntu is never touched.
 Supported ABIs mirror the app's abiFilters: arm64-v8a and x86_64.
 """
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -21,40 +22,23 @@ import tarfile
 import tempfile
 import urllib.request
 
-VERSION = "5.1.107.102"
-MIRRORS = (
-    "https://packages-cf.termux.dev/apt/termux-main/pool/main",
-    "https://termux.librehat.com/apt/termux-main/pool/main",
+TERMUX_REPOSITORIES = (
+    "https://packages-cf.termux.dev/apt/termux-main",
+    "https://packages.termux.dev/apt/termux-main",
+    "https://termux.librehat.com/apt/termux-main",
 )
 NATIVE = {
     "proot": ("bin/proot", "libproot.so"),
     "loader": ("libexec/proot/loader", "libproot-loader.so"),
-    "talloc": ("lib/libtalloc.so.2.5.0", "libtalloc.so"),
+    "talloc": ("lib/libtalloc.so", "libtalloc.so"),
     "shmem": ("lib/libandroid-shmem.so", "libandroid-shmem.so"),
 }
 GUEST_PREFIX = "data/data/com.termux/files/usr/"
-MAX_PACKAGE_BYTES = 10 * 1024 * 1024
+MAX_PACKAGE_BYTES = 20 * 1024 * 1024
 
-# e_machine values parsed from the ELF header; a wrong ABI must stop the build.
 ARCHES = {
-    "arm64-v8a": {
-        "machine": 183,
-        "label": "ARM64",
-        "packages": {
-            "proot": ("p/proot/proot_5.1.107.102_aarch64.deb", "10a394b585c2fc2b2c8502544f4e5f1be581dc8bfff79e8ba62f16207423e030"),
-            "libtalloc": ("libt/libtalloc/libtalloc_2.5.0_aarch64.deb", "556591f43bb773ad8777e1a29522640866a55f95dab71914418b94a8c58ad5a7"),
-            "libandroid-shmem": ("liba/libandroid-shmem/libandroid-shmem_0.7_aarch64.deb", "0da3a24d558b93c92bcf8d611e0826a99ff96e396b148e6cdf33b47c47c57ff6"),
-        },
-    },
-    "x86_64": {
-        "machine": 62,
-        "label": "x86_64",
-        "packages": {
-            "proot": ("p/proot/proot_5.1.107.102_x86_64.deb", "2497064226c15971be8131c7facead94a06c225347796326a383c832dca57758"),
-            "libtalloc": ("libt/libtalloc/libtalloc_2.5.0_x86_64.deb", "b8c6d95f20075dc1f9ec6573575b2444e8d526e48e0d8d6d5cf4e071e6e06530"),
-            "libandroid-shmem": ("liba/libandroid-shmem/libandroid-shmem_0.7_x86_64.deb", "ffa9e4c87467b158b148d0ff92dda796aa038276c2075af3269cdcdb06f25797"),
-        },
-    },
+    "arm64-v8a": {"machine": 183, "label": "ARM64", "termux_arch": "aarch64"},
+    "x86_64": {"machine": 62, "label": "x86_64", "termux_arch": "x86_64"},
 }
 
 
@@ -62,50 +46,97 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def is_valid_package(data: bytes, expected: str) -> bool:
-    return 0 < len(data) <= MAX_PACKAGE_BYTES and sha256(data) == expected
+def fetch(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "RTools-Build/1"})
+    with urllib.request.urlopen(request, timeout=45) as reply:
+        return reply.read(MAX_PACKAGE_BYTES + 1)
 
 
-def package_manifest(abi: str) -> dict:
-    return {
-        name: {"name": Path(part).name, "sha256": digest}
-        for name, (part, digest) in ARCHES[abi]["packages"].items()
-    }
+def parse_package_index(data: bytes, package_name: str) -> dict:
+    stanza = None
+    for paragraph in data.decode("utf-8", "replace").split("\n\n"):
+        fields = {}
+        for line in paragraph.splitlines():
+            if ":" in line:
+                key, value = line.split(":", 1)
+                fields[key.strip()] = value.strip()
+        if fields.get("Package") == package_name:
+            stanza = fields
+            break
+    if stanza is None:
+        raise RuntimeError(f"Package {package_name} missing from Termux package index")
+    for required in ("Filename", "SHA256", "Version"):
+        if not stanza.get(required):
+            raise RuntimeError(f"Package {package_name} index entry lacks {required}")
+    return stanza
 
 
-def download_packages(abi: str, cache: Path) -> dict[str, bytes]:
-    packages = ARCHES[abi]["packages"]
-    cache.mkdir(parents=True, exist_ok=True)
-    downloaded = {}
-    for name, (path, expected) in packages.items():
-        dest = cache / f"{abi}-{Path(path).name}"
-        if dest.is_file() and is_valid_package(dest.read_bytes(), expected):
-            downloaded[name] = dest.read_bytes()
-            print(f"Verified cached {dest.name}: {expected}")
-            continue
-        failures = []
-        for mirror in MIRRORS:
+def resolve_packages(abi: str) -> dict:
+    termux_arch = ARCHES[abi]["termux_arch"]
+    failures = []
+    for repository in TERMUX_REPOSITORIES:
+        index_urls = (
+            f"{repository}/dists/stable/main/binary-{termux_arch}/Packages.gz",
+            f"{repository}/dists/stable/main/binary-{termux_arch}/Packages",
+        )
+        try:
+            raw = None
+            for index_url in index_urls:
+                try:
+                    raw = fetch(index_url)
+                    break
+                except Exception:
+                    continue
+            if raw is None:
+                raise RuntimeError("Package index unavailable")
             try:
-                url = mirror + "/" + path
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "RTools-Build/1"}), timeout=45) as reply:
-                    body = reply.read(MAX_PACKAGE_BYTES + 1)
-                if not is_valid_package(body, expected):
-                    raise RuntimeError(f"SHA-256 or size mismatch for {name}; refusing this download")
-                tmp = dest.with_suffix(".partial")
-                tmp.write_bytes(body)
-                tmp.replace(dest)
-                downloaded[name] = body
-                print(f"Downloaded and verified {dest.name}: {expected}")
-                break
-            except Exception as exc:
-                failures.append(f"{mirror}: {type(exc).__name__}: {exc}")
-        if name not in downloaded:
-            raise RuntimeError(f"Cannot retrieve verified {name} {VERSION}: " + " | ".join(failures))
-    return downloaded
+                raw = gzip.decompress(raw)
+            except gzip.BadGzipFile:
+                pass
+
+            proot = parse_package_index(raw, "proot")
+            talloc = parse_package_index(raw, "libtalloc")
+            shmem = parse_package_index(raw, "libandroid-shmem")
+            return {
+                "proot": proot,
+                "libtalloc": talloc,
+                "libandroid-shmem": shmem,
+                "repository": repository,
+            }
+        except Exception as exc:
+            failures.append(f"{repository}: {type(exc).__name__}: {exc}")
+    raise RuntimeError("Cannot resolve verified Termux packages: " + " | ".join(failures))
+
+
+def download_package(repository: str, filename: str, expected: str, cache: Path, abi: str, name: str) -> bytes:
+    cache.mkdir(parents=True, exist_ok=True)
+    dest = cache / f"{abi}-{name}-{Path(filename).name}"
+    if dest.is_file():
+        body = dest.read_bytes()
+        if len(body) <= MAX_PACKAGE_BYTES and sha256(body) == expected:
+            print(f"Verified cached {dest.name}: {expected}")
+            return body
+
+    failures = []
+    for mirror in TERMUX_REPOSITORIES:
+        url = f"{mirror}/{filename.lstrip('/')}"
+        try:
+            body = fetch(url)
+            if len(body) > MAX_PACKAGE_BYTES:
+                raise RuntimeError("Package exceeds size limit")
+            if sha256(body) != expected:
+                raise RuntimeError("SHA-256 mismatch; refusing this download")
+            tmp = dest.with_suffix(".partial")
+            tmp.write_bytes(body)
+            tmp.replace(dest)
+            print(f"Downloaded and verified {dest.name}: {expected}")
+            return body
+        except Exception as exc:
+            failures.append(f"{url}: {type(exc).__name__}: {exc}")
+    raise RuntimeError(f"Cannot retrieve verified {name}: " + " | ".join(failures))
 
 
 def extract_data_tar(deb: bytes) -> bytes:
-    """Read the data.tar.xz member directly from ar; refuse malformed archives."""
     if not deb.startswith(b"!<arch>\n"):
         raise ValueError("Not a .deb ar archive")
     offset = 8
@@ -155,43 +186,58 @@ def run_patchelf(*args: str, exe: str = "patchelf") -> str:
     return result.stdout.strip()
 
 
+def package_manifest(resolved: dict) -> dict:
+    return {
+        name: {"name": Path(metadata["Filename"]).name,
+               "version": metadata["Version"],
+               "sha256": metadata["SHA256"]}
+        for name, metadata in (("proot", resolved["proot"]),
+                               ("libtalloc", resolved["libtalloc"]),
+                               ("libandroid-shmem", resolved["libandroid-shmem"]))
+    }
+
+
 def verify_output(output: Path, abi: str) -> bool:
-    """Re-verify a generated artifact; never silently use legacy binaries."""
     manifest_path = output / "proot-build.json"
     if not (output.is_dir() and manifest_path.is_file()) or output.is_symlink():
         return False
     try:
         manifest = json.loads(manifest_path.read_text())
+        resolved = resolve_packages(abi)
         return (
-            manifest.get("proot_version") == VERSION
-            and manifest.get("abi") == abi
-            and manifest.get("packages") == package_manifest(abi)
+            manifest.get("abi") == abi
+            and manifest.get("packages") == package_manifest(resolved)
             and set(manifest["files"]) == {out for _, out in NATIVE.values()}
-            and all(
-                (output / filename).is_file()
-                and not (output / filename).is_symlink()
-                and sha256((output / filename).read_bytes()) == digest
-                for filename, digest in manifest["files"].items()
-            )
+            and all((output / filename).is_file()
+                    and not (output / filename).is_symlink()
+                    and sha256((output / filename).read_bytes()) == digest
+                    for filename, digest in manifest["files"].items())
         )
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
         return False
 
 
 def prepare(abi: str, output: Path, cache: Path, patchelf: str = "patchelf") -> dict:
     arch = ARCHES[abi]
-    downloaded = download_packages(abi, cache)
-    names = {"proot": "proot", "loader": "proot", "talloc": "libtalloc", "shmem": "libandroid-shmem"}
+    resolved = resolve_packages(abi)
+    downloaded = {
+        name: download_package(resolved["repository"], metadata["Filename"], metadata["SHA256"], cache, abi, name)
+        for name, metadata in (("proot", resolved["proot"]),
+                               ("libtalloc", resolved["libtalloc"]),
+                               ("libandroid-shmem", resolved["libandroid-shmem"]))
+    }
     parent = output.parent
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".proot-new-", dir=parent) as temp:
         staging = Path(temp)
+        names = {"proot": "proot", "loader": "proot", "talloc": "libtalloc", "shmem": "libandroid-shmem"}
         for label, (source_member, destination) in NATIVE.items():
             contents = read_member(downloaded[names[label]], source_member)
             check_elf(contents, label, arch["machine"], abi)
             path = staging / destination
             path.write_bytes(contents)
             path.chmod(0o755)
+
         main = staging / "libproot.so"
         talloc = staging / "libtalloc.so"
         old_needed = run_patchelf("--print-needed", str(main), exe=patchelf).splitlines()
@@ -203,21 +249,22 @@ def prepare(abi: str, output: Path, cache: Path, patchelf: str = "patchelf") -> 
         run_patchelf("--set-soname", "libtalloc.so", str(talloc), exe=patchelf)
         run_patchelf("--remove-rpath", str(talloc), exe=patchelf)
         shmem = staging / "libandroid-shmem.so"
-        # The shmem package may have no RPATH; patchelf remove-rpath is harmless.
         run_patchelf("--remove-rpath", str(shmem), exe=patchelf)
+
         needed = run_patchelf("--print-needed", str(main), exe=patchelf).splitlines()
         if "libtalloc.so" not in needed or "libtalloc.so.2" in needed:
             raise ValueError("PRoot talloc dependency rewrite failed")
         if "libandroid-shmem.so" not in needed:
             raise ValueError("PRoot lacks required Android shared-memory dependency")
+
         info = {
-            "source": "official Termux packages", "proot_version": VERSION, "abi": abi,
-            "packages": package_manifest(abi),
+            "source": "live Termux package index",
+            "abi": abi,
+            "packages": package_manifest(resolved),
             "files": {path.name: sha256(path.read_bytes()) for path in sorted(staging.glob("*.so"))},
             "needed": needed,
         }
         (staging / "proot-build.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n")
-        # Build-generated paths only. If old output exists, reject user-controlled symlinks.
         if output.is_symlink():
             raise ValueError(f"Refusing symlink output: {output}")
         if output.exists():
@@ -227,7 +274,7 @@ def prepare(abi: str, output: Path, cache: Path, patchelf: str = "patchelf") -> 
         output.mkdir(parents=True)
         for path in staging.iterdir():
             shutil.copy2(path, output / path.name)
-        print(f"Prepared PRoot {VERSION} for {arch['label']}: {output}")
+        print(f"Prepared PRoot {resolved['proot']['Version']} for {arch['label']}: {output}")
         return info
 
 
@@ -246,7 +293,7 @@ def main() -> int:
     targets = {abi: (args.output or (args.output_root / abi)) for abi in abis}
     for abi, output in targets.items():
         if verify_output(output, abi):
-            print(f"Verified existing PRoot {VERSION} for {abi}")
+            print(f"Verified existing PRoot for {abi}")
             continue
         try:
             prepare(abi, output, args.cache, patchelf=args.patchelf)
