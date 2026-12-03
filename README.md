@@ -1,8 +1,5 @@
 <h1 align="center"><b>Remux</b></h1>
 <p align="center">
-  <b>Мощный терминал для Android с PRoot-средами Ubuntu, Debian и Kali Linux.</b>
-</p>
-<p align="center">
   <a href="https://github.com/gymnasticst/Remux/actions/workflows/android.yml"><img src="https://github.com/gymnasticst/Remux/actions/workflows/android.yml/badge.svg" alt="Build"></a>
   <a href="https://github.com/gymnasticst/Remux/actions"><img src="https://img.shields.io/github/actions/workflow/status/gymnasticst/Remux/android.yml?branch=master&label=CI&logo=github" alt="CI"></a>
   <a href="https://github.com/gymnasticst/Remux/releases"><img src="https://img.shields.io/github/v/release/gymnasticst/Remux?logo=github&label=Release" alt="Release"></a>
@@ -13,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#русский">Русский</a> • <a href="#english">English</a>
+  <a href="### Возможности">Русский</a> • <a href="### Features">English</a>
 </p>
 
 ---
